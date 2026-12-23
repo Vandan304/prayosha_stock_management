@@ -43,6 +43,7 @@ export const handleGetAdminQrImage = async (req, res, next) => {
 
     const pngBuffer = await generateQrPngBuffer(item.qrToken);
     res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     res.setHeader('Cache-Control', 'private, max-age=3600');
     return res.status(200).send(pngBuffer);
   } catch (error) {

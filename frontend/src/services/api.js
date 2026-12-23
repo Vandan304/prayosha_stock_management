@@ -8,6 +8,10 @@ const baseURL = (
   .trim()
   .replace(/\/+$/, '');
 
+if (import.meta.env.DEV) {
+  console.log('[API] baseURL:', baseURL);
+}
+
 const api = axios.create({
   baseURL,
   withCredentials: true,

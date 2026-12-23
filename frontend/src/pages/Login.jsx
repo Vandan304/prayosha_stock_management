@@ -63,6 +63,7 @@ export default function Login() {
               <Mail className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-stone-400" />
               <input
                 type="email"
+                autoComplete="username"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -80,6 +81,7 @@ export default function Login() {
               <Lock className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-stone-400" />
               <input
                 type="password"
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required

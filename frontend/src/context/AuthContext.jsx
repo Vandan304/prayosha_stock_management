@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import api from '../services/api';
 
 const AuthContext = createContext(null);
@@ -6,13 +6,18 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [admin, setAdmin] = useState(null);
   const [loading, setLoading] = useState(true);
+  const hasCheckedRef = useRef(false);
 
   const checkSession = async () => {
     setLoading(true);
     try {
       const res = await api.get('/auth/me');
       setAdmin(res.data.admin);
-    } catch {
+    } catch (error) {
+      // 401 is normal when not logged in yet
+      if (error?.response?.status !== 401) {
+        console.error('Session check failed:', error?.message);
+      }
       setAdmin(null);
     } finally {
       setLoading(false);
@@ -20,6 +25,8 @@ export function AuthProvider({ children }) {
   };
 
   useEffect(() => {
+    if (hasCheckedRef.current) return;
+    hasCheckedRef.current = true;
     checkSession();
   }, []);
 

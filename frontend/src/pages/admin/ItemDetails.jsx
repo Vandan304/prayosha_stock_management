@@ -4,12 +4,11 @@ import { ArrowLeft, Edit3, Printer } from 'lucide-react';
 import { fetchItemById } from '../../services/itemService';
 import api from '../../services/api';
 
-const API_BASE = api.defaults.baseURL;
-
 export default function ItemDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [item, setItem] = useState(null);
+  const [qrUrl, setQrUrl] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -19,6 +18,36 @@ export default function ItemDetails() {
       .catch((err) => setError(err?.response?.data?.message || 'Failed to load item.'))
       .finally(() => setLoading(false));
   }, [id]);
+
+  useEffect(() => {
+    if (!item?.qrToken) {
+      setQrUrl('');
+      return undefined;
+    }
+
+    let objectUrl = '';
+    let cancelled = false;
+
+    api
+      .get(`/qr/admin/${encodeURIComponent(item.qrToken)}/image`, {
+        responseType: 'blob',
+      })
+      .then((res) => {
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(res.data);
+        setQrUrl(objectUrl);
+      })
+      .catch(() => {
+        if (!cancelled) setQrUrl('');
+      });
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [item?.qrToken]);
 
   if (loading) {
     return <div className="py-16 text-center text-sm text-stone-500">Loading item details...</div>;
@@ -32,9 +61,6 @@ export default function ItemDetails() {
     );
   }
 
-  const qrImageUrl = item.qrToken
-    ? `${API_BASE}/qr/admin/${encodeURIComponent(item.qrToken)}/image`
-    : null;
   const scanUrl = item.qrToken
     ? `${window.location.origin}/scan/${item.qrToken}`
     : '';
@@ -129,10 +155,10 @@ export default function ItemDetails() {
 
         <div className="flex flex-col items-center justify-center rounded-2xl border border-stone-200 bg-white p-6 text-center shadow-sm">
           <h2 className="mb-3 text-sm font-semibold text-stone-900">QR Code</h2>
-          {qrImageUrl ? (
+          {qrUrl ? (
             <>
               <img
-                src={qrImageUrl}
+                src={qrUrl}
                 alt={`QR ${item.objectId}`}
                 className="h-40 w-40 rounded-lg border border-stone-200 p-1"
               />
