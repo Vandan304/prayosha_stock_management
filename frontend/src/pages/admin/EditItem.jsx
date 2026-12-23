@@ -1,0 +1,206 @@
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, AlertCircle } from 'lucide-react';
+import { fetchItemById, updateItem, updateItemStatus } from '../../services/itemService';
+
+const PURITIES = ['18K', '19K', '20K', '21K', '22K', '23K'];
+
+export default function EditItem() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+
+  const [item, setItem] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const [form, setForm] = useState({
+    objectName: '',
+    size: '',
+    grossWeight: '',
+    netWeight: '',
+    purity: '22K',
+    status: 'Available',
+    notes: '',
+  });
+
+  useEffect(() => {
+    fetchItemById(id)
+      .then((data) => {
+        setItem(data);
+        setForm({
+          objectName: data.objectName,
+          size: data.size || '',
+          grossWeight: data.grossWeight,
+          netWeight: data.netWeight,
+          purity: data.purity,
+          status: data.status,
+          notes: data.notes || '',
+        });
+      })
+      .catch((err) => setError(err?.response?.data?.message || 'Failed to load item.'))
+      .finally(() => setLoading(false));
+  }, [id]);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+
+    const gross = Number(form.grossWeight);
+    const net = Number(form.netWeight);
+    if (net > gross) {
+      setError('Net Weight cannot exceed Gross Weight.');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await updateItem(id, {
+        objectName: form.objectName.trim(),
+        size: form.size.trim(),
+        grossWeight: Number(gross.toFixed(3)),
+        netWeight: Number(net.toFixed(3)),
+        purity: form.purity,
+        is916: form.purity === '22K',
+        notes: form.notes.trim(),
+      });
+
+      if (form.status !== item.status) {
+        await updateItemStatus(id, form.status);
+      }
+
+      navigate(`/admin/items/${id}`);
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Failed to update item.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return <div className="py-16 text-center text-sm text-stone-500">Loading item...</div>;
+  }
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-6">
+      <div className="flex items-center gap-3">
+        <Link
+          to={`/admin/items/${id}`}
+          className="rounded-lg border border-stone-300 p-2 text-stone-600 hover:bg-stone-100"
+        >
+          <ArrowLeft className="h-4 w-4" />
+        </Link>
+        <div>
+          <h1 className="text-2xl font-bold text-stone-900">Edit {item?.objectId}</h1>
+          <p className="text-xs text-stone-500">
+            Object ID and QR token remain unchanged.
+          </p>
+        </div>
+      </div>
+
+      {error && (
+        <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="space-y-4 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <label className="mb-1 block text-xs font-medium text-stone-700">Object Name *</label>
+            <input
+              type="text"
+              required
+              value={form.objectName}
+              onChange={(e) => setForm({ ...form, objectName: e.target.value })}
+              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-medium text-stone-700">Size</label>
+            <input
+              type="text"
+              value={form.size}
+              onChange={(e) => setForm({ ...form, size: e.target.value })}
+              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-medium text-stone-700">Purity</label>
+            <select
+              value={form.purity}
+              onChange={(e) => setForm({ ...form, purity: e.target.value })}
+              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+            >
+              {PURITIES.map((p) => (
+                <option key={p} value={p}>{p}</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-medium text-stone-700">Gross Weight (g) *</label>
+            <input
+              type="number"
+              step="0.001"
+              min="0.001"
+              required
+              value={form.grossWeight}
+              onChange={(e) => setForm({ ...form, grossWeight: e.target.value })}
+              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-medium text-stone-700">Net Weight (g) *</label>
+            <input
+              type="number"
+              step="0.001"
+              min="0.001"
+              required
+              value={form.netWeight}
+              onChange={(e) => setForm({ ...form, netWeight: e.target.value })}
+              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-medium text-stone-700">Stock Status</label>
+            <select
+              value={form.status}
+              onChange={(e) => setForm({ ...form, status: e.target.value })}
+              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+            >
+              <option value="Available">Available</option>
+              <option value="Sold">Sold</option>
+              <option value="Archived">Archived</option>
+            </select>
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="mb-1 block text-xs font-medium text-stone-700">Notes</label>
+            <textarea
+              rows={2}
+              value={form.notes}
+              onChange={(e) => setForm({ ...form, notes: e.target.value })}
+              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+            />
+          </div>
+        </div>
+
+        <div className="flex justify-end gap-3 border-t border-stone-100 pt-4">
+          <button
+            type="submit"
+            disabled={saving}
+            className="rounded-lg bg-amber-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-amber-800 disabled:opacity-50"
+          >
+            {saving ? 'Saving...' : 'Save Changes'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

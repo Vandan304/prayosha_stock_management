@@ -1,38 +1,46 @@
-import { Gem } from 'lucide-react';
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext';
+import ProtectedRoute from './components/layout/ProtectedRoute';
+import AdminLayout from './components/layout/AdminLayout';
+import Login from './pages/Login';
 import PublicItemView from './pages/public/PublicItemView';
+import Dashboard from './pages/admin/Dashboard';
+import AllItems from './pages/admin/AllItems';
+import AddItem from './pages/admin/AddItem';
+import ItemDetails from './pages/admin/ItemDetails';
+import EditItem from './pages/admin/EditItem';
+import Categories from './pages/admin/Categories';
 import AdminQRScannerPage from './pages/admin/QRScanner';
 import LabelPrinting from './pages/admin/LabelPrinting';
-
-function SetupVerificationPage() {
-  return (
-    <main className="flex min-h-screen items-center justify-center bg-stone-50 px-6">
-      <div className="w-full max-w-md rounded-2xl border border-amber-200/80 bg-white p-10 text-center shadow-sm">
-        <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-amber-50 text-amber-700">
-          <Gem className="h-7 w-7" />
-        </div>
-        <h1 className="text-2xl font-bold tracking-wide text-stone-900">
-          PRAYOSHA JEWELLERS
-        </h1>
-        <p className="mt-2 text-base font-medium text-amber-800">
-          Stock Management System
-        </p>
-        <p className="mt-6 text-xs text-stone-500">
-          Phase 4: QR Code &amp; Label Printing Ready
-        </p>
-      </div>
-    </main>
-  );
-}
+import Reports from './pages/admin/Reports';
+import Settings from './pages/admin/Settings';
 
 function App() {
   return (
-    <Routes>
-      <Route path="/scan/:token" element={<PublicItemView />} />
-      <Route path="/admin/scan" element={<AdminQRScannerPage />} />
-      <Route path="/admin/labels" element={<LabelPrinting />} />
-      <Route path="*" element={<SetupVerificationPage />} />
-    </Routes>
+    <AuthProvider>
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/scan/:token" element={<PublicItemView />} />
+
+        <Route element={<ProtectedRoute />}>
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route index element={<Navigate to="/admin/dashboard" replace />} />
+            <Route path="dashboard" element={<Dashboard />} />
+            <Route path="items" element={<AllItems />} />
+            <Route path="items/add" element={<AddItem />} />
+            <Route path="items/:id" element={<ItemDetails />} />
+            <Route path="items/:id/edit" element={<EditItem />} />
+            <Route path="categories" element={<Categories />} />
+            <Route path="scan" element={<AdminQRScannerPage />} />
+            <Route path="labels" element={<LabelPrinting />} />
+            <Route path="reports" element={<Reports />} />
+            <Route path="settings" element={<Settings />} />
+          </Route>
+        </Route>
+
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    </AuthProvider>
   );
 }
 
