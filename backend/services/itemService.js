@@ -3,6 +3,7 @@ import Category from '../models/Category.js';
 import Item, { ALLOWED_PURITIES, ALLOWED_STATUSES } from '../models/Item.js';
 import generateObjectId from './objectIdService.js';
 import recordAuditLog from './auditLogService.js';
+import { generateUniqueQrToken } from './qrService.js';
 
 const createError = (message, statusCode = 400, extra = {}) => {
   const error = new Error(message);
@@ -90,11 +91,15 @@ export const createItem = async (payload, adminId) => {
   const weights = validateWeights(grossWeight, netWeight);
   const purityData = validatePurityAnd916(purity, is916, confirmPurityMismatch);
 
-  // Never trust client-supplied objectId — always generate server-side
-  const objectId = await generateObjectId(category.prefix);
+  // Never trust client-supplied objectId or qrToken — always generate server-side
+  const [objectId, qrToken] = await Promise.all([
+    generateObjectId(category.prefix),
+    generateUniqueQrToken(),
+  ]);
 
   const item = await Item.create({
     objectId,
+    qrToken,
     objectName: cleanName,
     category: category._id,
     categoryNameSnapshot: category.name,

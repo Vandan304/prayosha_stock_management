@@ -1,5 +1,8 @@
 import { Gem } from 'lucide-react';
 import { Route, Routes } from 'react-router-dom';
+import PublicItemView from './pages/public/PublicItemView';
+import AdminQRScannerPage from './pages/admin/QRScanner';
+import LabelPrinting from './pages/admin/LabelPrinting';
 
 function SetupVerificationPage() {
   return (
@@ -15,7 +18,7 @@ function SetupVerificationPage() {
           Stock Management System
         </p>
         <p className="mt-6 text-xs text-stone-500">
-          Phase 1 setup verification page
+          Phase 4: QR Code &amp; Label Printing Ready
         </p>
       </div>
     </main>
@@ -25,6 +28,9 @@ function SetupVerificationPage() {
 function App() {
   return (
     <Routes>
+      <Route path="/scan/:token" element={<PublicItemView />} />
+      <Route path="/admin/scan" element={<AdminQRScannerPage />} />
+      <Route path="/admin/labels" element={<LabelPrinting />} />
       <Route path="*" element={<SetupVerificationPage />} />
     </Routes>
   );

@@ -1,0 +1,79 @@
+/* Exact 35mm x 15mm physical jewellery label dimensions */
+.jewellery-label-face {
+  width: 35mm;
+  height: 15mm;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 1.5mm;
+  padding: 1mm 1.5mm;
+  background: #ffffff;
+  color: #000000;
+  border: 0.2mm solid #d6d3d1;
+  overflow: hidden;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.jewellery-label-qr {
+  width: 12mm;
+  height: 12mm;
+  flex-shrink: 0;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.jewellery-label-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  line-height: 1.15;
+}
+
+.jewellery-label-primary {
+  font-size: 7.5pt;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.jewellery-label-secondary {
+  font-size: 6.5pt;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 0.5mm;
+}
+
+@media print {
+  @page {
+    size: 35mm 15mm;
+    margin: 0;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .label-print-area,
+  .label-print-area * {
+    visibility: visible;
+  }
+
+  .label-print-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  .jewellery-label-face {
+    border: none;
+    page-break-after: always;
+    break-after: page;
+  }
+}

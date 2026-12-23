@@ -98,7 +98,10 @@ const itemSchema = new mongoose.Schema(
     },
     qrToken: {
       type: String,
-      default: null,
+      unique: true,
+      sparse: true,
+      immutable: true,
+      default: undefined,
     },
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
