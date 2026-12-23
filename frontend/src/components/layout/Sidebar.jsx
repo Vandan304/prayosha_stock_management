@@ -12,6 +12,8 @@ import {
   ArrowLeftRight,
   ShieldCheck,
   Trash2,
+  Truck,
+  Receipt,
   Gem,
   X,
 } from 'lucide-react';
@@ -21,6 +23,8 @@ const NAV_ITEMS = [
   { to: '/admin/items', label: 'All Jewellery Stock', icon: Package },
   { to: '/admin/items/add', label: 'Add New Jewellery', icon: PlusCircle },
   { to: '/admin/sales', label: 'Sales & Returns', icon: ShoppingBag },
+  { to: '/admin/suppliers', label: 'Suppliers', icon: Truck },
+  { to: '/admin/purchases', label: 'Purchases', icon: Receipt },
   { to: '/admin/movements', label: 'Stock Movements', icon: ArrowLeftRight },
   { to: '/admin/categories', label: 'Categories', icon: Tags },
   { to: '/admin/scan', label: 'QR Scanner', icon: QrCode },

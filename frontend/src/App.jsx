@@ -18,6 +18,8 @@ import Sales from './pages/admin/Sales';
 import Movements from './pages/admin/Movements';
 import AuditLogs from './pages/admin/AuditLogs';
 import DeletedItems from './pages/admin/DeletedItems';
+import Suppliers from './pages/admin/Suppliers';
+import Purchases from './pages/admin/Purchases';
 
 function App() {
   return (
@@ -42,6 +44,8 @@ function App() {
             <Route path="movements" element={<Movements />} />
             <Route path="audit-logs" element={<AuditLogs />} />
             <Route path="deleted-items" element={<DeletedItems />} />
+            <Route path="suppliers" element={<Suppliers />} />
+            <Route path="purchases" element={<Purchases />} />
             <Route path="settings" element={<Settings />} />
           </Route>
         </Route>
