@@ -2,12 +2,19 @@ import Counter from '../models/Counter.js';
 import StockMovement from '../models/StockMovement.js';
 
 const nextSequenceId = async (prefix) => {
-  const counter = await Counter.findOneAndUpdate(
-    { counterKey: prefix },
-    { $inc: { sequence: 1 }, $setOnInsert: { prefix } },
-    { new: true, upsert: true }
-  );
-  return `${prefix}-${String(counter.sequence).padStart(5, '0')}`;
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const counter = await Counter.findOneAndUpdate(
+      { counterKey: prefix },
+      { $inc: { sequence: 1 }, $setOnInsert: { prefix } },
+      { new: true, upsert: true }
+    );
+    const candidate = `${prefix}-${String(counter.sequence).padStart(5, '0')}`;
+    const exists = await StockMovement.exists({ movementId: candidate });
+    if (!exists) {
+      return candidate;
+    }
+  }
+  throw new Error(`Unable to allocate unique movement ID for prefix "${prefix}".`);
 };
 
 export const recordStockMovement = async ({
