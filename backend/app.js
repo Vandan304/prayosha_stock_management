@@ -17,7 +17,11 @@ app.set('trust proxy', 1);
 const defaultOrigins = [
   'http://localhost:5173',
   'https://prayosha-stock-management.vercel.app',
+  'https://prayosha-stock-management-5fio880mi-vandan304s-projects.vercel.app',
 ];
+
+const vercelPreviewPattern =
+  /^https:\/\/prayosha-stock-management(?:-[a-z0-9-]+)?\.vercel\.app$/i;
 
 const envOrigins = (process.env.FRONTEND_URL || '')
   .split(',')
@@ -33,7 +37,7 @@ const corsOptions = {
       return callback(null, true);
     }
     const normalized = origin.trim().replace(/\/+$/, '');
-    if (allowedOrigins.includes(normalized)) {
+    if (allowedOrigins.includes(normalized) || vercelPreviewPattern.test(normalized)) {
       return callback(null, true);
     }
     return callback(new Error(`CORS policy: Origin ${origin} is not allowed.`));
