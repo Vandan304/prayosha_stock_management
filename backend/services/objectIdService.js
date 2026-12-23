@@ -1,7 +1,8 @@
 import Counter from '../models/Counter.js';
 import Item from '../models/Item.js';
+import DeletedItem from '../models/DeletedItem.js';
 
-const MAX_RETRIES = 10;
+const MAX_RETRIES = 25;
 
 const formatObjectId = (prefix, sequenceNumber) => {
   const sequence = String(sequenceNumber).padStart(4, '0');
@@ -36,19 +37,23 @@ export const generateObjectId = async (categoryPrefix, session = null) => {
 
       const candidateId = formatObjectId(prefix, counter.sequence);
 
-      // Verify candidate ID does not already exist in Items collection
-      const existingQuery = Item.exists({ objectId: candidateId });
+      // Verify candidate ID does not exist in active Items OR permanently DeletedItems
+      const itemQuery = Item.exists({ objectId: candidateId });
+      const deletedQuery = DeletedItem.exists({ objectId: candidateId });
       if (session) {
-        existingQuery.session(session);
+        itemQuery.session(session);
+        deletedQuery.session(session);
       }
-      const exists = await existingQuery;
+      const [existsInItems, existsInDeleted] = await Promise.all([
+        itemQuery,
+        deletedQuery,
+      ]);
 
-      if (!exists) {
+      if (!existsInItems && !existsInDeleted) {
         return candidateId;
       }
-      // If somehow already used, loop increments counter again without reusing IDs
+      // If already used (active or deleted), loop increments counter without reusing IDs
     } catch (error) {
-      // Handle concurrent first-time upsert duplicate key conflict on counterKey
       if (error.code === 11000 && attempt < MAX_RETRIES) {
         continue;
       }
