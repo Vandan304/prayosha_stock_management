@@ -11,11 +11,21 @@ const createError = (message, statusCode = 400) => {
 const isValidTokenFormat = (token) =>
   typeof token === 'string' && /^[A-Za-z0-9_-]{16,128}$/.test(token.trim());
 
+const PRODUCTION_FRONTEND_URL = 'https://prayosha-stock-management.vercel.app';
+
 export const buildQrScanUrl = (token) => {
-  const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:5173')
+  const firstOrigin = (process.env.FRONTEND_URL || '')
+    .split(',')[0]
     .trim()
     .replace(/\/+$/, '');
-  return `${frontendUrl}/scan/${token}`;
+
+  const isLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(firstOrigin);
+  const baseUrl =
+    !firstOrigin || (process.env.NODE_ENV === 'production' && isLocalhost)
+      ? PRODUCTION_FRONTEND_URL
+      : firstOrigin;
+
+  return `${baseUrl}/scan/${token}`;
 };
 
 export const generateUniqueQrToken = async () => {

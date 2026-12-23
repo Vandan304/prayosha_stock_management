@@ -62,7 +62,7 @@ export default function ItemDetails() {
   }
 
   const scanUrl = item.qrToken
-    ? `${window.location.origin}/scan/${item.qrToken}`
+    ? `https://prayosha-stock-management.vercel.app/scan/${item.qrToken}`
     : '';
 
   return (
