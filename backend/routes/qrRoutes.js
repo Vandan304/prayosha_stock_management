@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  handleGetAdminItemByObjectId,
   handleGetAdminQrDetails,
   handleGetAdminQrImage,
   handleGetPublicQrDetails,
@@ -12,6 +13,7 @@ const router = Router();
 router.get('/public/:token', handleGetPublicQrDetails);
 
 // Admin QR endpoints (require valid Admin session)
+router.get('/admin/by-object-id/:objectId', protect, authorizeAdmin, handleGetAdminItemByObjectId);
 router.get('/admin/:token', protect, authorizeAdmin, handleGetAdminQrDetails);
 router.get('/admin/:token/image', protect, authorizeAdmin, handleGetAdminQrImage);
 

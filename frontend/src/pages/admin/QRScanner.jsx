@@ -27,13 +27,24 @@ export default function AdminQRScannerPage() {
     netWeight: '',
   });
 
-  const fetchAdminItem = async (token) => {
+  const fetchAdminItem = async (scannedValue) => {
+    const cleaned = String(scannedValue || '').trim();
+    if (!cleaned) return;
+
     setLoading(true);
     setError('');
     setSuccessMsg('');
+    setItem(null);
     setEditing(false);
+
+    // Detect new plain-text Object ID format (e.g. LR-0001) vs legacy QR token
+    const isObjectId = /^[A-Z0-9]+-\d+$/i.test(cleaned);
+    const endpoint = isObjectId
+      ? `/qr/admin/by-object-id/${encodeURIComponent(cleaned.toUpperCase())}`
+      : `/qr/admin/${encodeURIComponent(cleaned)}`;
+
     try {
-      const res = await api.get(`/qr/admin/${encodeURIComponent(token)}`);
+      const res = await api.get(endpoint);
       setItem(res.data.data);
       setEditForm({
         objectName: res.data.data.objectName,

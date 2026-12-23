@@ -1,9 +1,22 @@
 import Item from '../models/Item.js';
 import {
   generateQrPngBuffer,
+  getAdminItemByObjectId,
   getAdminItemByQrToken,
   getPublicItemByQrToken,
 } from '../services/qrService.js';
+
+export const handleGetAdminItemByObjectId = async (req, res, next) => {
+  try {
+    const data = await getAdminItemByObjectId(req.params.objectId);
+    return res.status(200).json({
+      success: true,
+      data,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
 
 export const handleGetAdminQrDetails = async (req, res, next) => {
   try {

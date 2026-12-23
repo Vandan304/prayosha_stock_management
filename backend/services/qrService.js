@@ -39,6 +39,51 @@ export const generateQrPngBuffer = async ({ objectId, objectName }) => {
   });
 };
 
+const isValidObjectIdFormat = (objectId) =>
+  typeof objectId === 'string' && /^[A-Z0-9]+-\d+$/i.test(objectId.trim());
+
+const formatAdminItem = (item) => ({
+  id: item._id,
+  objectId: item.objectId,
+  objectName: item.objectName,
+  category: item.category?.name || item.categoryNameSnapshot,
+  categoryPrefix: item.category?.prefix || item.categoryPrefixSnapshot,
+  size: item.size || '',
+  grossWeight: item.grossWeight,
+  netWeight: item.netWeight,
+  purity: item.purity,
+  status: item.status,
+  notes: item.notes || '',
+  qrToken: item.qrToken,
+  createdAt: item.createdAt,
+  updatedAt: item.updatedAt,
+});
+
+export const getAdminItemByObjectId = async (objectId) => {
+  if (!isValidObjectIdFormat(objectId)) {
+    throw createError('Invalid Object ID format.', 400);
+  }
+
+  const normalized = objectId.trim().toUpperCase();
+  const item = await Item.findOne({ objectId: normalized }).populate(
+    'category',
+    'name prefix isActive'
+  );
+
+  if (!item) {
+    throw createError(`Jewellery item "${normalized}" not found.`, 404);
+  }
+
+  if (item.status === 'Archived') {
+    throw createError(
+      `This item (${item.objectId}) is archived and no longer in active stock.`,
+      410
+    );
+  }
+
+  return formatAdminItem(item);
+};
+
 export const getAdminItemByQrToken = async (token) => {
   if (!isValidTokenFormat(token)) {
     throw createError('Invalid QR token.', 400);
@@ -60,22 +105,7 @@ export const getAdminItemByQrToken = async (token) => {
     );
   }
 
-  return {
-    id: item._id,
-    objectId: item.objectId,
-    objectName: item.objectName,
-    category: item.category?.name || item.categoryNameSnapshot,
-    categoryPrefix: item.category?.prefix || item.categoryPrefixSnapshot,
-    size: item.size || '',
-    grossWeight: item.grossWeight,
-    netWeight: item.netWeight,
-    purity: item.purity,
-    status: item.status,
-    notes: item.notes || '',
-    qrToken: item.qrToken,
-    createdAt: item.createdAt,
-    updatedAt: item.updatedAt,
-  };
+  return formatAdminItem(item);
 };
 
 export const getPublicItemByQrToken = async (token) => {
