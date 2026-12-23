@@ -1,0 +1,354 @@
+import mongoose from 'mongoose';
+import Category from '../models/Category.js';
+import Item, { ALLOWED_PURITIES, ALLOWED_STATUSES } from '../models/Item.js';
+import generateObjectId from './objectIdService.js';
+import recordAuditLog from './auditLogService.js';
+
+const createError = (message, statusCode = 400, extra = {}) => {
+  const error = new Error(message);
+  error.statusCode = statusCode;
+  Object.assign(error, extra);
+  return error;
+};
+
+const assertValidObjectId = (id, label = 'Item ID') => {
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    throw createError(`Invalid ${label}.`, 400);
+  }
+};
+
+const parseWeight = (value, label) => {
+  if (value === undefined || value === null || value === '') {
+    throw createError(`${label} is required.`, 400);
+  }
+  const num = Number(value);
+  if (!Number.isFinite(num) || num <= 0) {
+    throw createError(`${label} must be a number greater than zero.`, 400);
+  }
+  return Number(num.toFixed(3));
+};
+
+const validateWeights = (grossWeight, netWeight) => {
+  const gross = parseWeight(grossWeight, 'Gross weight');
+  const net = parseWeight(netWeight, 'Net weight');
+  if (net > gross) {
+    throw createError('Net weight cannot exceed gross weight.', 400);
+  }
+  return { grossWeight: gross, netWeight: net };
+};
+
+const validatePurityAnd916 = (purity, is916, confirmPurityMismatch = false) => {
+  const cleanPurity = typeof purity === 'string' ? purity.trim().toUpperCase() : '';
+  if (!ALLOWED_PURITIES.includes(cleanPurity)) {
+    throw createError(
+      `Invalid purity. Allowed values are: ${ALLOWED_PURITIES.join(', ')}.`,
+      400
+    );
+  }
+  if (typeof is916 !== 'boolean') {
+    throw createError('is916 must be a boolean (true or false).', 400);
+  }
+  if (is916 === true && cleanPurity !== '22K' && !confirmPurityMismatch) {
+    throw createError(
+      `Warning: 916 hallmark is selected with purity ${cleanPurity} instead of 22K. Confirm by sending confirmPurityMismatch: true to proceed.`,
+      400,
+      { requiresConfirmation: true, warning: true }
+    );
+  }
+  return { purity: cleanPurity, is916 };
+};
+
+const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+export const createItem = async (payload, adminId) => {
+  const {
+    objectName,
+    category: categoryId,
+    size = '',
+    grossWeight,
+    netWeight,
+    purity,
+    is916 = false,
+    confirmPurityMismatch = false,
+    notes = '',
+  } = payload;
+
+  const cleanName = typeof objectName === 'string' ? objectName.trim() : '';
+  if (!cleanName) {
+    throw createError('Object name is required.', 400);
+  }
+
+  assertValidObjectId(categoryId, 'Category ID');
+  const category = await Category.findById(categoryId);
+  if (!category) {
+    throw createError('Category not found.', 404);
+  }
+  if (!category.isActive) {
+    throw createError(`Category "${category.name}" is inactive and cannot accept new items.`, 400);
+  }
+
+  const weights = validateWeights(grossWeight, netWeight);
+  const purityData = validatePurityAnd916(purity, is916, confirmPurityMismatch);
+
+  // Never trust client-supplied objectId — always generate server-side
+  const objectId = await generateObjectId(category.prefix);
+
+  const item = await Item.create({
+    objectId,
+    objectName: cleanName,
+    category: category._id,
+    categoryNameSnapshot: category.name,
+    categoryPrefixSnapshot: category.prefix,
+    size: typeof size === 'string' ? size.trim() : String(size ?? '').trim(),
+    grossWeight: weights.grossWeight,
+    netWeight: weights.netWeight,
+    purity: purityData.purity,
+    is916: purityData.is916,
+    status: 'Available',
+    notes: typeof notes === 'string' ? notes.trim() : '',
+    createdBy: adminId,
+    updatedBy: adminId,
+  });
+
+  await recordAuditLog({
+    action: 'ITEM_CREATED',
+    entityType: 'Item',
+    entityId: item.objectId,
+    performedBy: adminId,
+    newData: {
+      objectId: item.objectId,
+      objectName: item.objectName,
+      category: category.name,
+      size: item.size,
+      grossWeight: item.grossWeight,
+      netWeight: item.netWeight,
+      purity: item.purity,
+      is916: item.is916,
+      status: item.status,
+    },
+  });
+
+  return item;
+};
+
+export const listItems = async (query = {}) => {
+  const {
+    q,
+    category,
+    size,
+    purity,
+    is916,
+    status,
+    page = 1,
+    limit = 20,
+    sortBy = 'createdAt',
+    sortOrder = 'desc',
+  } = query;
+
+  const filter = {};
+
+  if (q && typeof q === 'string' && q.trim()) {
+    const regex = new RegExp(escapeRegex(q.trim()), 'i');
+    filter.$or = [{ objectId: regex }, { objectName: regex }];
+  }
+
+  if (category && mongoose.Types.ObjectId.isValid(category)) {
+    filter.category = category;
+  }
+
+  if (size !== undefined && String(size).trim() !== '') {
+    filter.size = String(size).trim();
+  }
+
+  if (purity && ALLOWED_PURITIES.includes(String(purity).toUpperCase())) {
+    filter.purity = String(purity).toUpperCase();
+  }
+
+  if (is916 === 'true' || is916 === true) filter.is916 = true;
+  if (is916 === 'false' || is916 === false) filter.is916 = false;
+
+  if (status && ALLOWED_STATUSES.includes(status)) {
+    filter.status = status;
+  }
+
+  const pageNum = Math.max(1, parseInt(page, 10) || 1);
+  const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
+  const skip = (pageNum - 1) * limitNum;
+
+  const allowedSortFields = [
+    'createdAt',
+    'updatedAt',
+    'objectId',
+    'objectName',
+    'grossWeight',
+    'netWeight',
+    'purity',
+    'status',
+  ];
+  const sortField = allowedSortFields.includes(sortBy) ? sortBy : 'createdAt';
+  const sortDirection = sortOrder === 'asc' ? 1 : -1;
+
+  const [items, total] = await Promise.all([
+    Item.find(filter)
+      .sort({ [sortField]: sortDirection })
+      .skip(skip)
+      .limit(limitNum)
+      .populate('category', 'name prefix isActive'),
+    Item.countDocuments(filter),
+  ]);
+
+  return {
+    items,
+    pagination: {
+      total,
+      page: pageNum,
+      limit: limitNum,
+      totalPages: Math.ceil(total / limitNum),
+    },
+  };
+};
+
+export const getItemById = async (id) => {
+  assertValidObjectId(id);
+  const item = await Item.findById(id).populate('category', 'name prefix isActive');
+  if (!item) {
+    throw createError('Jewellery item not found.', 404);
+  }
+  return item;
+};
+
+export const updateItem = async (id, payload, adminId) => {
+  assertValidObjectId(id);
+  const item = await Item.findById(id);
+  if (!item) {
+    throw createError('Jewellery item not found.', 404);
+  }
+
+  const previousData = {
+    objectId: item.objectId,
+    objectName: item.objectName,
+    size: item.size,
+    grossWeight: item.grossWeight,
+    netWeight: item.netWeight,
+    purity: item.purity,
+    is916: item.is916,
+    notes: item.notes,
+  };
+
+  if (payload.objectName !== undefined) {
+    const cleanName = typeof payload.objectName === 'string' ? payload.objectName.trim() : '';
+    if (!cleanName) throw createError('Object name cannot be empty.', 400);
+    item.objectName = cleanName;
+  }
+
+  if (payload.size !== undefined) {
+    item.size = typeof payload.size === 'string' ? payload.size.trim() : String(payload.size ?? '').trim();
+  }
+
+  if (payload.grossWeight !== undefined || payload.netWeight !== undefined) {
+    const weights = validateWeights(
+      payload.grossWeight ?? item.grossWeight,
+      payload.netWeight ?? item.netWeight
+    );
+    item.grossWeight = weights.grossWeight;
+    item.netWeight = weights.netWeight;
+  }
+
+  if (payload.purity !== undefined || payload.is916 !== undefined) {
+    const purityData = validatePurityAnd916(
+      payload.purity ?? item.purity,
+      payload.is916 ?? item.is916,
+      payload.confirmPurityMismatch
+    );
+    item.purity = purityData.purity;
+    item.is916 = purityData.is916;
+  }
+
+  if (payload.notes !== undefined) {
+    item.notes = typeof payload.notes === 'string' ? payload.notes.trim() : '';
+  }
+
+  // objectId is immutable and never changed on edit
+  item.updatedBy = adminId;
+  await item.save();
+
+  await recordAuditLog({
+    action: 'ITEM_UPDATED',
+    entityType: 'Item',
+    entityId: item.objectId,
+    performedBy: adminId,
+    previousData,
+    newData: {
+      objectId: item.objectId,
+      objectName: item.objectName,
+      size: item.size,
+      grossWeight: item.grossWeight,
+      netWeight: item.netWeight,
+      purity: item.purity,
+      is916: item.is916,
+      notes: item.notes,
+    },
+  });
+
+  return item;
+};
+
+export const archiveItem = async (id, adminId) => {
+  assertValidObjectId(id);
+  const item = await Item.findById(id);
+  if (!item) {
+    throw createError('Jewellery item not found.', 404);
+  }
+  if (item.status === 'Archived') {
+    throw createError('Item is already archived.', 400);
+  }
+
+  const previousData = { status: item.status, archivedAt: item.archivedAt };
+  item.status = 'Archived';
+  item.archivedAt = new Date();
+  item.updatedBy = adminId;
+  await item.save();
+
+  await recordAuditLog({
+    action: 'ITEM_ARCHIVED',
+    entityType: 'Item',
+    entityId: item.objectId,
+    performedBy: adminId,
+    previousData,
+    newData: { status: item.status, archivedAt: item.archivedAt },
+  });
+
+  return item;
+};
+
+export const updateItemStatus = async (id, status, adminId) => {
+  assertValidObjectId(id);
+  if (!ALLOWED_STATUSES.includes(status)) {
+    throw createError(
+      `Invalid status. Allowed values are: ${ALLOWED_STATUSES.join(', ')}.`,
+      400
+    );
+  }
+
+  const item = await Item.findById(id);
+  if (!item) {
+    throw createError('Jewellery item not found.', 404);
+  }
+
+  const previousData = { status: item.status, archivedAt: item.archivedAt };
+  item.status = status;
+  item.archivedAt = status === 'Archived' ? new Date() : null;
+  item.updatedBy = adminId;
+  await item.save();
+
+  await recordAuditLog({
+    action: 'ITEM_STATUS_CHANGED',
+    entityType: 'Item',
+    entityId: item.objectId,
+    performedBy: adminId,
+    previousData,
+    newData: { status: item.status, archivedAt: item.archivedAt },
+  });
+
+  return item;
+};

@@ -11,6 +11,13 @@ export const errorHandler = (err, req, res, next) => {
     message: err.message || 'Internal Server Error',
   };
 
+  if (err.warning) {
+    response.warning = true;
+  }
+  if (err.requiresConfirmation) {
+    response.requiresConfirmation = true;
+  }
+
   if (process.env.NODE_ENV === 'development' && err.stack) {
     response.stack = err.stack;
   }
