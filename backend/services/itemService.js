@@ -4,6 +4,7 @@ import Item, { ALLOWED_PURITIES, ALLOWED_STATUSES } from '../models/Item.js';
 import generateObjectId from './objectIdService.js';
 import recordAuditLog from './auditLogService.js';
 import { generateUniqueQrToken } from './qrService.js';
+import { recordStockMovement } from './movementService.js';
 
 const createError = (message, statusCode = 400, extra = {}) => {
   const error = new Error(message);
@@ -115,23 +116,33 @@ export const createItem = async (payload, adminId) => {
     updatedBy: adminId,
   });
 
-  await recordAuditLog({
-    action: 'ITEM_CREATED',
-    entityType: 'Item',
-    entityId: item.objectId,
-    performedBy: adminId,
-    newData: {
-      objectId: item.objectId,
-      objectName: item.objectName,
-      category: category.name,
-      size: item.size,
-      grossWeight: item.grossWeight,
-      netWeight: item.netWeight,
-      purity: item.purity,
-      is916: item.is916,
-      status: item.status,
-    },
-  });
+  await Promise.all([
+    recordStockMovement({
+      item,
+      movementType: 'Stock Added',
+      previousStatus: null,
+      newStatus: 'Available',
+      reason: 'New jewellery item added',
+      performedBy: adminId,
+    }),
+    recordAuditLog({
+      action: 'ITEM_CREATED',
+      entityType: 'Item',
+      entityId: item.objectId,
+      performedBy: adminId,
+      newData: {
+        objectId: item.objectId,
+        objectName: item.objectName,
+        category: category.name,
+        size: item.size,
+        grossWeight: item.grossWeight,
+        netWeight: item.netWeight,
+        purity: item.purity,
+        is916: item.is916,
+        status: item.status,
+      },
+    }),
+  ]);
 
   return item;
 };
@@ -314,14 +325,24 @@ export const archiveItem = async (id, adminId) => {
   item.updatedBy = adminId;
   await item.save();
 
-  await recordAuditLog({
-    action: 'ITEM_ARCHIVED',
-    entityType: 'Item',
-    entityId: item.objectId,
-    performedBy: adminId,
-    previousData,
-    newData: { status: item.status, archivedAt: item.archivedAt },
-  });
+  await Promise.all([
+    recordStockMovement({
+      item,
+      movementType: 'Stock Archived',
+      previousStatus: previousData.status,
+      newStatus: 'Archived',
+      reason: 'Item archived by admin',
+      performedBy: adminId,
+    }),
+    recordAuditLog({
+      action: 'ITEM_ARCHIVED',
+      entityType: 'Item',
+      entityId: item.objectId,
+      performedBy: adminId,
+      previousData,
+      newData: { status: item.status, archivedAt: item.archivedAt },
+    }),
+  ]);
 
   return item;
 };
@@ -346,14 +367,31 @@ export const updateItemStatus = async (id, status, adminId) => {
   item.updatedBy = adminId;
   await item.save();
 
-  await recordAuditLog({
-    action: 'ITEM_STATUS_CHANGED',
-    entityType: 'Item',
-    entityId: item.objectId,
-    performedBy: adminId,
-    previousData,
-    newData: { status: item.status, archivedAt: item.archivedAt },
-  });
+  const movementType =
+    previousData.status === 'Archived' && status === 'Available'
+      ? 'Stock Restored'
+      : status === 'Archived'
+        ? 'Stock Archived'
+        : 'Stock Adjustment';
+
+  await Promise.all([
+    recordStockMovement({
+      item,
+      movementType,
+      previousStatus: previousData.status,
+      newStatus: status,
+      reason: `Status changed from ${previousData.status} to ${status}`,
+      performedBy: adminId,
+    }),
+    recordAuditLog({
+      action: 'ITEM_STATUS_CHANGED',
+      entityType: 'Item',
+      entityId: item.objectId,
+      performedBy: adminId,
+      previousData,
+      newData: { status: item.status, archivedAt: item.archivedAt },
+    }),
+  ]);
 
   return item;
 };

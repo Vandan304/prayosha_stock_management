@@ -9,6 +9,9 @@ import itemRoutes from './routes/itemRoutes.js';
 import qrRoutes from './routes/qrRoutes.js';
 import dashboardRoutes from './routes/dashboardRoutes.js';
 import reportRoutes from './routes/reportRoutes.js';
+import movementRoutes from './routes/movementRoutes.js';
+import salesRoutes from './routes/salesRoutes.js';
+import auditRoutes from './routes/auditRoutes.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
 const app = express();
@@ -68,6 +71,9 @@ app.use('/api/items', itemRoutes);
 app.use('/api/qr', qrRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/reports', reportRoutes);
+app.use('/api/movements', movementRoutes);
+app.use('/api/sales', salesRoutes);
+app.use('/api/audit-logs', auditRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

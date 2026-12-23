@@ -14,6 +14,9 @@ import AdminQRScannerPage from './pages/admin/QRScanner';
 import LabelPrinting from './pages/admin/LabelPrinting';
 import Reports from './pages/admin/Reports';
 import Settings from './pages/admin/Settings';
+import Sales from './pages/admin/Sales';
+import Movements from './pages/admin/Movements';
+import AuditLogs from './pages/admin/AuditLogs';
 
 function App() {
   return (
@@ -34,6 +37,9 @@ function App() {
             <Route path="scan" element={<AdminQRScannerPage />} />
             <Route path="labels" element={<LabelPrinting />} />
             <Route path="reports" element={<Reports />} />
+            <Route path="sales" element={<Sales />} />
+            <Route path="movements" element={<Movements />} />
+            <Route path="audit-logs" element={<AuditLogs />} />
             <Route path="settings" element={<Settings />} />
           </Route>
         </Route>

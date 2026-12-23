@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 
 export const ALLOWED_PURITIES = ['18K', '19K', '20K', '21K', '22K', '23K'];
-export const ALLOWED_STATUSES = ['Available', 'Sold', 'Archived'];
+export const ALLOWED_STATUSES = ['Available', 'Sold', 'Archived', 'Under Inspection'];
 
 const roundWeight = (value) => {
   if (typeof value !== 'number' || Number.isNaN(value)) return value;

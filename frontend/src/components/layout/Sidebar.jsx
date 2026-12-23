@@ -8,6 +8,9 @@ import {
   Printer,
   BarChart3,
   Settings,
+  ShoppingBag,
+  ArrowLeftRight,
+  ShieldCheck,
   Gem,
   X,
 } from 'lucide-react';
@@ -16,10 +19,13 @@ const NAV_ITEMS = [
   { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/admin/items', label: 'All Jewellery Stock', icon: Package },
   { to: '/admin/items/add', label: 'Add New Jewellery', icon: PlusCircle },
+  { to: '/admin/sales', label: 'Sales & Returns', icon: ShoppingBag },
+  { to: '/admin/movements', label: 'Stock Movements', icon: ArrowLeftRight },
   { to: '/admin/categories', label: 'Categories', icon: Tags },
   { to: '/admin/scan', label: 'QR Scanner', icon: QrCode },
   { to: '/admin/labels', label: 'Label Printing', icon: Printer },
   { to: '/admin/reports', label: 'Reports', icon: BarChart3 },
+  { to: '/admin/audit-logs', label: 'Audit Logs', icon: ShieldCheck },
   { to: '/admin/settings', label: 'Settings', icon: Settings },
 ];
 
