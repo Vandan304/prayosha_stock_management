@@ -1,6 +1,8 @@
 import mongoose from 'mongoose';
 import Category from '../models/Category.js';
 import Item, { ALLOWED_PURITIES, ALLOWED_STATUSES } from '../models/Item.js';
+import DeletedItem from '../models/DeletedItem.js';
+import Sale from '../models/Sale.js';
 import generateObjectId from './objectIdService.js';
 import recordAuditLog from './auditLogService.js';
 import { generateUniqueQrToken } from './qrService.js';
@@ -64,7 +66,6 @@ const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export const createItem = async (payload, adminId) => {
   const {
-    objectName,
     category: categoryId,
     size = '',
     grossWeight,
@@ -75,11 +76,6 @@ export const createItem = async (payload, adminId) => {
     notes = '',
   } = payload;
 
-  const cleanName = typeof objectName === 'string' ? objectName.trim() : '';
-  if (!cleanName) {
-    throw createError('Object name is required.', 400);
-  }
-
   assertValidObjectId(categoryId, 'Category ID');
   const category = await Category.findById(categoryId);
   if (!category) {
@@ -89,10 +85,11 @@ export const createItem = async (payload, adminId) => {
     throw createError(`Category "${category.name}" is inactive and cannot accept new items.`, 400);
   }
 
+  // Backend is the source of truth: automatically derive Object Name from Category
+  const cleanName = category.name.trim();
   const weights = validateWeights(grossWeight, netWeight);
   const purityData = validatePurityAnd916(purity, is916, confirmPurityMismatch);
 
-  // Never trust client-supplied objectId or qrToken — always generate server-side
   const [objectId, qrToken] = await Promise.all([
     generateObjectId(category.prefix),
     generateUniqueQrToken(),
@@ -284,7 +281,6 @@ export const updateItem = async (id, payload, adminId) => {
     item.notes = typeof payload.notes === 'string' ? payload.notes.trim() : '';
   }
 
-  // objectId is immutable and never changed on edit
   item.updatedBy = adminId;
   await item.save();
 
@@ -394,4 +390,106 @@ export const updateItemStatus = async (id, status, adminId) => {
   ]);
 
   return item;
+};
+
+export const permanentlyDeleteItem = async (id, reason, adminId) => {
+  assertValidObjectId(id);
+  const item = await Item.findById(id);
+  if (!item) {
+    throw createError('Jewellery item not found.', 404);
+  }
+
+  // Safeguard: never delete sold items or items referenced by sales transactions
+  if (item.status === 'Sold') {
+    throw createError(
+      `Cannot permanently delete sold item ${item.objectId}. Sales history must be preserved.`,
+      409
+    );
+  }
+
+  const saleCount = await Sale.countDocuments({ item: item._id });
+  if (saleCount > 0) {
+    throw createError(
+      `Cannot permanently delete item ${item.objectId} because it has ${saleCount} associated sale record(s).`,
+      409
+    );
+  }
+
+  const cleanReason =
+    typeof reason === 'string' && reason.trim()
+      ? reason.trim()
+      : 'Permanently deleted by admin';
+
+  const deletedRecord = await DeletedItem.create({
+    objectId: item.objectId,
+    objectName: item.objectName,
+    category: item.categoryNameSnapshot,
+    categoryPrefix: item.categoryPrefixSnapshot,
+    size: item.size || '',
+    grossWeight: item.grossWeight,
+    netWeight: item.netWeight,
+    purity: item.purity,
+    previousStatus: item.status,
+    reason: cleanReason,
+    deletedBy: adminId,
+    deletedAt: new Date(),
+  });
+
+  await Item.deleteOne({ _id: item._id });
+
+  await recordAuditLog({
+    action: 'ITEM_PERMANENTLY_DELETED',
+    entityType: 'Item',
+    entityId: item.objectId,
+    performedBy: adminId,
+    previousData: {
+      objectId: item.objectId,
+      objectName: item.objectName,
+      category: item.categoryNameSnapshot,
+      grossWeight: item.grossWeight,
+      netWeight: item.netWeight,
+      purity: item.purity,
+      status: item.status,
+    },
+    newData: { deleted: true, reason: cleanReason },
+  });
+
+  return deletedRecord;
+};
+
+export const listDeletedItems = async (query = {}) => {
+  const { q, category, page = 1, limit = 25 } = query;
+  const filter = {};
+
+  if (q && typeof q === 'string' && q.trim()) {
+    const regex = new RegExp(escapeRegex(q.trim()), 'i');
+    filter.$or = [{ objectId: regex }, { objectName: regex }];
+  }
+
+  if (category && typeof category === 'string' && category.trim()) {
+    filter.category = category.trim();
+  }
+
+  const pageNum = Math.max(1, parseInt(page, 10) || 1);
+  const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 25));
+  const skip = (pageNum - 1) * limitNum;
+
+  const [items, total] = await Promise.all([
+    DeletedItem.find(filter)
+      .sort({ deletedAt: -1 })
+      .skip(skip)
+      .limit(limitNum)
+      .populate('deletedBy', 'name email'),
+    DeletedItem.countDocuments(filter),
+  ]);
+
+  return {
+    items,
+    pagination: {
+      total,
+      page: pageNum,
+      limit: limitNum,
+      totalPages: Math.ceil(total / limitNum),
+    },
+  };
 };

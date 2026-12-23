@@ -170,20 +170,6 @@ export default function AddItem() {
 
       <form onSubmit={handleSubmit} className="space-y-5 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <label className="mb-1 block text-xs font-medium text-stone-700">
-              Object Name *
-            </label>
-            <input
-              type="text"
-              required
-              value={form.objectName}
-              onChange={(e) => setForm({ ...form, objectName: e.target.value })}
-              placeholder="e.g. Ladies Gold Ring"
-              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-amber-600 focus:outline-none"
-            />
-          </div>
-
           <div>
             <label className="mb-1 block text-xs font-medium text-stone-700">
               Category *
@@ -191,7 +177,15 @@ export default function AddItem() {
             <select
               required
               value={form.category}
-              onChange={(e) => setForm({ ...form, category: e.target.value })}
+              onChange={(e) => {
+                const catId = e.target.value;
+                const selectedCat = categories.find((c) => c._id === catId);
+                setForm({
+                  ...form,
+                  category: catId,
+                  objectName: selectedCat ? selectedCat.name : '',
+                });
+              }}
               className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-amber-600 focus:outline-none"
             >
               <option value="">Select Category</option>
@@ -201,6 +195,19 @@ export default function AddItem() {
                 </option>
               ))}
             </select>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-medium text-stone-700">
+              Object Name (Auto-populated)
+            </label>
+            <input
+              type="text"
+              readOnly
+              value={form.objectName}
+              placeholder="Select a category first"
+              className="w-full rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-700 focus:outline-none"
+            />
           </div>
 
           <div>

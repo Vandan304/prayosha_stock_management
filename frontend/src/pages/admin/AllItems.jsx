@@ -6,12 +6,14 @@ import {
   Edit3,
   Printer,
   Archive,
+  Trash2,
   PlusCircle,
 } from 'lucide-react';
 import { fetchCategories } from '../../services/categoryService';
 import {
   archiveItem,
   fetchItems,
+  permanentlyDeleteItem,
   updateItemStatus,
 } from '../../services/itemService';
 import ConfirmDialog from '../../components/ConfirmDialog';
@@ -27,6 +29,7 @@ export default function AllItems() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [archiveTarget, setArchiveTarget] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   const [filters, setFilters] = useState({
     q: '',
@@ -89,6 +92,18 @@ export default function AllItems() {
       loadItems(filters);
     } catch (err) {
       setError(err?.response?.data?.message || 'Failed to archive item.');
+    }
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!deleteTarget) return;
+    const targetId = deleteTarget._id;
+    setDeleteTarget(null);
+    try {
+      await permanentlyDeleteItem(targetId, 'Permanently deleted from stock table');
+      loadItems(filters);
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Failed to permanently delete item.');
     }
   };
 
@@ -271,9 +286,19 @@ export default function AllItems() {
                             type="button"
                             title="Archive"
                             onClick={() => setArchiveTarget(item)}
-                            className="text-stone-500 hover:text-red-600"
+                            className="text-stone-500 hover:text-amber-700"
                           >
                             <Archive className="h-4 w-4" />
+                          </button>
+                        )}
+                        {item.status !== 'Sold' && (
+                          <button
+                            type="button"
+                            title="Permanently Delete"
+                            onClick={() => setDeleteTarget(item)}
+                            className="text-stone-500 hover:text-red-600"
+                          >
+                            <Trash2 className="h-4 w-4" />
                           </button>
                         )}
                       </div>
@@ -333,6 +358,15 @@ export default function AllItems() {
         confirmLabel="Archive"
         onConfirm={handleArchiveConfirm}
         onCancel={() => setArchiveTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="DELETE JEWELLERY ITEM?"
+        message={`Object ID: ${deleteTarget?.objectId} | Object Name: ${deleteTarget?.objectName} | Gross: ${deleteTarget ? Number(deleteTarget.grossWeight).toFixed(3) : ''} g | Net: ${deleteTarget ? Number(deleteTarget.netWeight).toFixed(3) : ''} g. This action cannot be undone. Its Object ID will never be reused.`}
+        confirmLabel="Permanently Delete"
+        onConfirm={handleDeleteConfirm}
+        onCancel={() => setDeleteTarget(null)}
       />
     </div>
   );

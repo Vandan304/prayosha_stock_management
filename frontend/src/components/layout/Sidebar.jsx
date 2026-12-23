@@ -11,6 +11,7 @@ import {
   ShoppingBag,
   ArrowLeftRight,
   ShieldCheck,
+  Trash2,
   Gem,
   X,
 } from 'lucide-react';
@@ -26,6 +27,7 @@ const NAV_ITEMS = [
   { to: '/admin/labels', label: 'Label Printing', icon: Printer },
   { to: '/admin/reports', label: 'Reports', icon: BarChart3 },
   { to: '/admin/audit-logs', label: 'Audit Logs', icon: ShieldCheck },
+  { to: '/admin/deleted-items', label: 'Deleted Items', icon: Trash2 },
   { to: '/admin/settings', label: 'Settings', icon: Settings },
 ];
 

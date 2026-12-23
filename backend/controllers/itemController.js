@@ -2,7 +2,9 @@ import {
   archiveItem,
   createItem,
   getItemById,
+  listDeletedItems,
   listItems,
+  permanentlyDeleteItem,
   updateItem,
   updateItemStatus,
 } from '../services/itemService.js';
@@ -95,6 +97,36 @@ export const handleUpdateItemStatus = async (req, res, next) => {
       success: true,
       message: 'Item status updated successfully.',
       data: item,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+export const handlePermanentlyDeleteItem = async (req, res, next) => {
+  try {
+    const deleted = await permanentlyDeleteItem(
+      req.params.id,
+      req.body?.reason,
+      req.admin.id
+    );
+    return res.status(200).json({
+      success: true,
+      message: `Item ${deleted.objectId} permanently deleted.`,
+      data: deleted,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+export const handleListDeletedItems = async (req, res, next) => {
+  try {
+    const result = await listDeletedItems(req.query);
+    return res.status(200).json({
+      success: true,
+      data: result.items,
+      pagination: result.pagination,
     });
   } catch (error) {
     return next(error);

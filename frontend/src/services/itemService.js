@@ -20,3 +20,9 @@ export const updateItemStatus = async (id, status) =>
 
 export const archiveItem = async (id) =>
   (await api.patch(`/items/${id}/archive`)).data.data;
+
+export const permanentlyDeleteItem = async (id, reason = '') =>
+  (await api.delete(`/items/${id}/permanent`, { data: { reason } })).data;
+
+export const fetchDeletedItems = async (params = {}) =>
+  (await api.get('/items/deleted', { params })).data;
