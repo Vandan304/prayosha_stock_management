@@ -14,15 +14,37 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 const app = express();
 app.set('trust proxy', 1);
 
-const allowedOrigin = process.env.FRONTEND_URL?.trim() || 'http://localhost:5173';
+const defaultOrigins = [
+  'http://localhost:5173',
+  'https://prayosha-stock-management.vercel.app',
+];
+
+const envOrigins = (process.env.FRONTEND_URL || '')
+  .split(',')
+  .map((o) => o.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
+const allowedOrigins = Array.from(new Set([...defaultOrigins, ...envOrigins]));
+
+const corsOptions = {
+  origin: (origin, callback) => {
+    // Allow non-browser requests (e.g. curl, Postman, server-to-server)
+    if (!origin) {
+      return callback(null, true);
+    }
+    const normalized = origin.trim().replace(/\/+$/, '');
+    if (allowedOrigins.includes(normalized)) {
+      return callback(null, true);
+    }
+    return callback(new Error(`CORS policy: Origin ${origin} is not allowed.`));
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+};
 
 app.use(helmet());
-app.use(
-  cors({
-    origin: allowedOrigin === '*' ? false : allowedOrigin,
-    credentials: true,
-  })
-);
+app.use(cors(corsOptions));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());

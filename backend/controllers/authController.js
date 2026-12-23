@@ -32,6 +32,10 @@ export const login = async (req, res, next) => {
       admin,
     });
   } catch (error) {
+    console.error('Login error:', {
+      name: error.name,
+      message: error.message,
+    });
     return next(error);
   }
 };

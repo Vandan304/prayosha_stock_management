@@ -8,6 +8,14 @@ const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
   try {
+    console.log(
+      'SESSION_SECRET configured:',
+      Boolean(process.env.SESSION_SECRET?.trim())
+    );
+    if (!process.env.SESSION_SECRET?.trim()) {
+      throw new Error('SESSION_SECRET is not configured in environment variables.');
+    }
+
     await connectDB();
 
     app.listen(PORT, () => {

@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Edit3, Printer } from 'lucide-react';
 import { fetchItemById } from '../../services/itemService';
+import api from '../../services/api';
 
-const API_BASE =
-  import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+const API_BASE = api.defaults.baseURL;
 
 export default function ItemDetails() {
   const { id } = useParams();
