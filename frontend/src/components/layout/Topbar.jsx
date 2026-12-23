@@ -31,9 +31,6 @@ export default function Topbar({ onMenuClick }) {
           <span className="font-medium text-stone-800">
             {admin?.name || 'Admin'}
           </span>
-          <span className="hidden text-xs text-stone-500 sm:inline">
-            ({admin?.email})
-          </span>
         </div>
 
         <button
