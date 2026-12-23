@@ -11,22 +11,8 @@ const createError = (message, statusCode = 400) => {
 const isValidTokenFormat = (token) =>
   typeof token === 'string' && /^[A-Za-z0-9_-]{16,128}$/.test(token.trim());
 
-const PRODUCTION_FRONTEND_URL = 'https://prayosha-stock-management.vercel.app';
-
-export const buildQrScanUrl = (token) => {
-  const firstOrigin = (process.env.FRONTEND_URL || '')
-    .split(',')[0]
-    .trim()
-    .replace(/\/+$/, '');
-
-  const isLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(firstOrigin);
-  const baseUrl =
-    !firstOrigin || (process.env.NODE_ENV === 'production' && isLocalhost)
-      ? PRODUCTION_FRONTEND_URL
-      : firstOrigin;
-
-  return `${baseUrl}/scan/${token}`;
-};
+export const buildQrPlainText = ({ objectId, objectName }) =>
+  `Prayosha Jewellers\nObject ID: ${objectId}\nObject Name: ${objectName}`;
 
 export const generateUniqueQrToken = async () => {
   for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -39,9 +25,9 @@ export const generateUniqueQrToken = async () => {
   throw new Error('Failed to generate a unique QR token.');
 };
 
-export const generateQrPngBuffer = async (token) => {
-  const url = buildQrScanUrl(token);
-  return QRCode.toBuffer(url, {
+export const generateQrPngBuffer = async ({ objectId, objectName }) => {
+  const plainText = buildQrPlainText({ objectId, objectName });
+  return QRCode.toBuffer(plainText, {
     type: 'png',
     errorCorrectionLevel: 'M',
     margin: 1,

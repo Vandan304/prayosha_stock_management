@@ -4,8 +4,10 @@ import { Camera, CameraOff, RefreshCw, KeyRound } from 'lucide-react';
 
 const extractTokenFromScan = (rawText) => {
   const trimmed = (rawText || '').trim();
-  const match = trimmed.match(/\/scan\/([A-Za-z0-9_-]+)/);
-  return match ? match[1] : trimmed;
+  const objIdMatch = trimmed.match(/Object ID:\s*([A-Z0-9-]+)/i);
+  if (objIdMatch) return objIdMatch[1].toUpperCase();
+  const urlMatch = trimmed.match(/\/scan\/([A-Za-z0-9_-]+)/);
+  return urlMatch ? urlMatch[1] : trimmed;
 };
 
 export default function QRScanner({ onScanSuccess, onScanError }) {

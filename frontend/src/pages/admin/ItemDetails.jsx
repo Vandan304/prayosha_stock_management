@@ -61,9 +61,7 @@ export default function ItemDetails() {
     );
   }
 
-  const scanUrl = item.qrToken
-    ? `https://prayosha-stock-management.vercel.app/scan/${item.qrToken}`
-    : '';
+  const qrPreviewText = `Prayosha Jewellers\nObject ID: ${item.objectId}\nObject Name: ${item.objectName}`;
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -162,7 +160,7 @@ export default function ItemDetails() {
                 alt={`QR ${item.objectId}`}
                 className="h-40 w-40 rounded-lg border border-stone-200 p-1"
               />
-              <p className="mt-3 break-all text-[11px] text-stone-500">{scanUrl}</p>
+              <pre className="mt-3 whitespace-pre-wrap rounded-lg bg-stone-50 p-2 text-left text-[11px] text-stone-600">{qrPreviewText}</pre>
             </>
           ) : (
             <p className="text-xs text-stone-400">No QR code assigned</p>
