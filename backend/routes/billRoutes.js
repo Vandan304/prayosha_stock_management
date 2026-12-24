@@ -179,8 +179,19 @@ router.get('/next-number', async (req, res, next) => {
 
 router.get('/', async (req, res, next) => {
   try {
-    const { q, status, page = 1, limit = 25 } = req.query;
+    const {
+      q,
+      status,
+      jeweller,
+      startDate,
+      endDate,
+      month,
+      year,
+      page = 1,
+      limit = 50,
+    } = req.query;
     const filter = {};
+
     if (q && String(q).trim()) {
       const regex = new RegExp(String(q).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       filter.$or = [
@@ -192,19 +203,68 @@ router.get('/', async (req, res, next) => {
     if (['Draft', 'Finalized', 'Cancelled'].includes(status)) {
       filter.status = status;
     }
+    if (jeweller && mongoose.Types.ObjectId.isValid(jeweller)) {
+      filter.jeweller = new mongoose.Types.ObjectId(jeweller);
+    }
+
+    // Date range filter (billDate is stored as YYYY-MM-DD)
+    if (startDate || endDate) {
+      filter.billDate = {};
+      if (startDate && /^\d{4}-\d{2}-\d{2}$/.test(String(startDate))) {
+        filter.billDate.$gte = String(startDate);
+      }
+      if (endDate && /^\d{4}-\d{2}-\d{2}$/.test(String(endDate))) {
+        filter.billDate.$lte = String(endDate);
+      }
+      if (Object.keys(filter.billDate).length === 0) delete filter.billDate;
+    } else if (year || month) {
+      const y = year ? String(year).padStart(4, '0') : '\\d{4}';
+      const m = month ? String(month).padStart(2, '0') : '\\d{2}';
+      filter.billDate = { $regex: `^${y}-${m}-` };
+    }
 
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
-    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 25));
+    const limitNum = Math.min(200, Math.max(1, parseInt(limit, 10) || 50));
     const skip = (pageNum - 1) * limitNum;
 
-    const [bills, total] = await Promise.all([
+    const [bills, total, agg] = await Promise.all([
       Bill.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limitNum),
       Bill.countDocuments(filter),
+      Bill.aggregate([
+        { $match: filter },
+        {
+          $group: {
+            _id: null,
+            totalBills: { $sum: 1 },
+            totalFine22K: { $sum: { $ifNull: ['$totalFine22K', 0] } },
+            totalFine18K: { $sum: { $ifNull: ['$totalFine18K', 0] } },
+            combinedTotalFine: { $sum: { $ifNull: ['$totalFineWeight', 0] } },
+            totalAmount: { $sum: { $ifNull: ['$subTotal', '$totalAmount'] } },
+          },
+        },
+      ]),
     ]);
+
+    const summary = agg[0]
+      ? {
+          totalBills: agg[0].totalBills,
+          totalFine22K: round3(agg[0].totalFine22K),
+          totalFine18K: round3(agg[0].totalFine18K),
+          combinedTotalFine: round3(agg[0].combinedTotalFine),
+          totalAmount: round2(agg[0].totalAmount),
+        }
+      : {
+          totalBills: 0,
+          totalFine22K: 0,
+          totalFine18K: 0,
+          combinedTotalFine: 0,
+          totalAmount: 0,
+        };
 
     return res.status(200).json({
       success: true,
       data: bills,
+      summary,
       pagination: {
         total,
         page: pageNum,

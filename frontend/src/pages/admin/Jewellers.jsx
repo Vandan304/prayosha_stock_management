@@ -5,6 +5,7 @@ import {
   Search,
   Edit3,
   FilePlus2,
+  History,
   Power,
   X,
   AlertCircle,
@@ -241,6 +242,15 @@ export default function Jewellers() {
                           Create Bill
                         </button>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/admin/bills?jeweller=${j._id}`)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
+                        title="View Bills"
+                      >
+                        <History className="h-3.5 w-3.5" />
+                        Bills
+                      </button>
                       <button
                         type="button"
                         onClick={() => openEditModal(j)}
