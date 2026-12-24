@@ -11,23 +11,17 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import api from '../../services/api';
-import { fetchCategories } from '../../services/categoryService';
 
 const EMPTY_FORM = {
   jewellerName: '',
   ownerName: '',
   mobile: '',
   city: '',
-  allowedCategories: [],
-  touchesInput: '',
-  status: 'Active',
-  notes: '',
 };
 
 export default function Jewellers() {
   const navigate = useNavigate();
   const [jewellers, setJewellers] = useState([]);
-  const [categories, setCategories] = useState([]);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [loading, setLoading] = useState(true);
@@ -56,7 +50,6 @@ export default function Jewellers() {
 
   useEffect(() => {
     loadJewellers();
-    fetchCategories({ isActive: true }).then(setCategories).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -74,25 +67,9 @@ export default function Jewellers() {
       ownerName: j.ownerName || '',
       mobile: j.mobile || '',
       city: j.city || '',
-      allowedCategories: (j.allowedCategories || []).map((c) => c._id || c),
-      touchesInput: (j.allowedTouches || []).join(', '),
-      status: j.status || 'Active',
-      notes: j.notes || '',
     });
     setModalOpen(true);
     setError('');
-  };
-
-  const toggleCategory = (catId) => {
-    setForm((prev) => {
-      const exists = prev.allowedCategories.includes(catId);
-      return {
-        ...prev,
-        allowedCategories: exists
-          ? prev.allowedCategories.filter((id) => id !== catId)
-          : [...prev.allowedCategories, catId],
-      };
-    });
   };
 
   const handleSave = async (e) => {
@@ -106,13 +83,6 @@ export default function Jewellers() {
       ownerName: form.ownerName.trim(),
       mobile: form.mobile.trim(),
       city: form.city.trim(),
-      allowedCategories: form.allowedCategories,
-      allowedTouches: form.touchesInput
-        .split(',')
-        .map((s) => Number(s.trim()))
-        .filter((n) => Number.isFinite(n) && n >= 0),
-      status: form.status,
-      notes: form.notes.trim(),
     };
 
     try {
@@ -296,10 +266,10 @@ export default function Jewellers() {
         </table>
       </div>
 
-      {/* Add / Edit Jeweller Modal */}
+      {/* Add / Edit Jeweller Modal (Only 4 required fields) */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-lg font-bold text-stone-900">
                 {editingId ? 'Edit Jeweller' : 'Add Jeweller'}
@@ -314,124 +284,53 @@ export default function Jewellers() {
             </div>
 
             <form onSubmit={handleSave} className="space-y-4">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-stone-700">
-                    Jeweller Name *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={form.jewellerName}
-                    onChange={(e) => setForm({ ...form, jewellerName: e.target.value })}
-                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-stone-700">
-                    Owner Name *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={form.ownerName}
-                    onChange={(e) => setForm({ ...form, ownerName: e.target.value })}
-                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-stone-700">
-                    Owner Mobile Number *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={form.mobile}
-                    onChange={(e) => setForm({ ...form, mobile: e.target.value })}
-                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-stone-700">
-                    City *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={form.city}
-                    onChange={(e) => setForm({ ...form, city: e.target.value })}
-                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
-                  />
-                </div>
-              </div>
-
               <div>
                 <label className="mb-1 block text-xs font-medium text-stone-700">
-                  Touch Configuration (comma separated, e.g. 4.5, 5.0)
+                  Jeweller Name *
                 </label>
                 <input
                   type="text"
-                  value={form.touchesInput}
-                  onChange={(e) => setForm({ ...form, touchesInput: e.target.value })}
-                  placeholder="4.5, 5.0"
+                  required
+                  value={form.jewellerName}
+                  onChange={(e) => setForm({ ...form, jewellerName: e.target.value })}
                   className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
                 />
               </div>
-
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-stone-700">
-                  Allowed Jewellery Categories
+                <label className="mb-1 block text-xs font-medium text-stone-700">
+                  Owner Name *
                 </label>
-                <div className="flex flex-wrap gap-2 rounded-lg border border-stone-200 bg-stone-50 p-3">
-                  {categories.map((cat) => {
-                    const checked = form.allowedCategories.includes(cat._id);
-                    return (
-                      <label
-                        key={cat._id}
-                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${
-                          checked
-                            ? 'border-amber-600 bg-amber-50 text-amber-800'
-                            : 'border-stone-300 bg-white text-stone-600'
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          className="sr-only"
-                          checked={checked}
-                          onChange={() => toggleCategory(cat._id)}
-                        />
-                        {cat.name}
-                      </label>
-                    );
-                  })}
-                </div>
+                <input
+                  type="text"
+                  required
+                  value={form.ownerName}
+                  onChange={(e) => setForm({ ...form, ownerName: e.target.value })}
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                />
               </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-stone-700">
-                    Status
-                  </label>
-                  <select
-                    value={form.status}
-                    onChange={(e) => setForm({ ...form, status: e.target.value })}
-                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
-                  >
-                    <option value="Active">Active</option>
-                    <option value="Inactive">Inactive</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-stone-700">
-                    Notes (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    value={form.notes}
-                    onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
-                  />
-                </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-stone-700">
+                  Owner Mobile Number *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={form.mobile}
+                  onChange={(e) => setForm({ ...form, mobile: e.target.value })}
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-stone-700">
+                  City *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={form.city}
+                  onChange={(e) => setForm({ ...form, city: e.target.value })}
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                />
               </div>
 
               <div className="flex justify-end gap-2 border-t border-stone-100 pt-4">

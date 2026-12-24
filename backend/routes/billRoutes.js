@@ -25,12 +25,21 @@ const getBasePurityValue = (purity) => {
 
 const generateBillNumber = async () => {
   const counter = await Counter.findOneAndUpdate(
-    { key: 'ESTIMATE_BILL' },
+    { key: 'ESTIMATE_BILL_5D' },
     { $inc: { seq: 1 } },
     { new: true, upsert: true }
   );
-  return `EST-${String(counter.seq).padStart(4, '0')}`;
+  return String(counter.seq).padStart(5, '0');
 };
+
+const emptyGroup = () => ({
+  itemCount: 0,
+  totalPcs: 0,
+  totalGrossWeight: 0,
+  totalLessWeight: 0,
+  totalNetWeight: 0,
+  totalFineWeight: 0,
+});
 
 const buildBillItemsAndTotals = async (rawItems = []) => {
   const processedItems = [];
@@ -38,8 +47,9 @@ const buildBillItemsAndTotals = async (rawItems = []) => {
   let totalGrossWeight = 0;
   let totalLessWeight = 0;
   let totalNetWeight = 0;
-  let totalFineWeight = 0;
   let totalAmount = 0;
+  const g22 = emptyGroup();
+  const g18 = emptyGroup();
 
   for (let i = 0; i < rawItems.length; i += 1) {
     const row = rawItems[i];
@@ -50,14 +60,14 @@ const buildBillItemsAndTotals = async (rawItems = []) => {
     if (!dbItem) continue;
 
     const pcs = Math.max(1, Number(row.pcs) || 1);
-    const grossWeight = round3(row.grossWeight ?? dbItem.grossWeight);
-    const lessWeight = round3(row.lessWeight ?? 0);
-    const netWeight = round3(row.netWeight ?? dbItem.netWeight);
-    const purity = dbItem.purity;
+    const grossWeight = round3(dbItem.grossWeight);
+    const netWeight = round3(dbItem.netWeight);
+    const lessWeight = round3(Math.max(0, grossWeight - netWeight));
+    const purity = String(dbItem.purity || '').trim().toUpperCase();
     const basePurityValue = getBasePurityValue(purity);
-    const touch = Number(row.touch) || 0;
+    const touch = basePurityValue;
     const wst = Number(row.wst) || 0;
-    const effectiveValue = Number((basePurityValue + touch).toFixed(3));
+    const effectiveValue = Number((touch + wst).toFixed(3));
     const fineWeight = round3((netWeight * effectiveValue) / 100);
     const amount = round2(row.amount || 0);
 
@@ -86,9 +96,44 @@ const buildBillItemsAndTotals = async (rawItems = []) => {
     totalGrossWeight += grossWeight;
     totalLessWeight += lessWeight;
     totalNetWeight += netWeight;
-    totalFineWeight += fineWeight;
     totalAmount += amount;
+
+    if (purity === '22K') {
+      g22.itemCount += 1;
+      g22.totalPcs += pcs;
+      g22.totalGrossWeight += grossWeight;
+      g22.totalLessWeight += lessWeight;
+      g22.totalNetWeight += netWeight;
+      g22.totalFineWeight += fineWeight;
+    } else if (purity === '18K') {
+      g18.itemCount += 1;
+      g18.totalPcs += pcs;
+      g18.totalGrossWeight += grossWeight;
+      g18.totalLessWeight += lessWeight;
+      g18.totalNetWeight += netWeight;
+      g18.totalFineWeight += fineWeight;
+    }
   }
+
+  const summary22K = {
+    itemCount: g22.itemCount,
+    totalPcs: g22.totalPcs,
+    totalGrossWeight: round3(g22.totalGrossWeight),
+    totalLessWeight: round3(g22.totalLessWeight),
+    totalNetWeight: round3(g22.totalNetWeight),
+    totalFineWeight: round3(g22.totalFineWeight),
+  };
+  const summary18K = {
+    itemCount: g18.itemCount,
+    totalPcs: g18.totalPcs,
+    totalGrossWeight: round3(g18.totalGrossWeight),
+    totalLessWeight: round3(g18.totalLessWeight),
+    totalNetWeight: round3(g18.totalNetWeight),
+    totalFineWeight: round3(g18.totalFineWeight),
+  };
+  const totalFine22K = summary22K.totalFineWeight;
+  const totalFine18K = summary18K.totalFineWeight;
+  const combinedTotalFine = round3(totalFine22K + totalFine18K);
 
   return {
     items: processedItems,
@@ -96,18 +141,22 @@ const buildBillItemsAndTotals = async (rawItems = []) => {
     totalGrossWeight: round3(totalGrossWeight),
     totalLessWeight: round3(totalLessWeight),
     totalNetWeight: round3(totalNetWeight),
-    totalFineWeight: round3(totalFineWeight),
+    totalFine22K,
+    totalFine18K,
+    totalFineWeight: combinedTotalFine,
+    summary22K,
+    summary18K,
     totalAmount: round2(totalAmount),
   };
 };
 
 router.get('/next-number', async (req, res, next) => {
   try {
-    const counter = await Counter.findOne({ key: 'ESTIMATE_BILL' });
+    const counter = await Counter.findOne({ key: 'ESTIMATE_BILL_5D' });
     const nextSeq = (counter?.seq || 0) + 1;
     return res.status(200).json({
       success: true,
-      data: { billNumber: `EST-${String(nextSeq).padStart(4, '0')}` },
+      data: { billNumber: String(nextSeq).padStart(5, '0') },
     });
   } catch (error) {
     return next(error);

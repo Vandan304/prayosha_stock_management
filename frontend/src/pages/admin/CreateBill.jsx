@@ -28,11 +28,19 @@ const getBasePurityValue = (purity) => {
   return 0;
 };
 
-const computeFine = (netWeight, purity, touch) => {
-  const base = getBasePurityValue(purity);
-  const eff = base + (Number(touch) || 0);
+const computeFine = (netWeight, touch, wst) => {
+  const eff = (Number(touch) || 0) + (Number(wst) || 0);
   return round3(((Number(netWeight) || 0) * eff) / 100);
 };
+
+const emptyGroup = () => ({
+  itemCount: 0,
+  totalPcs: 0,
+  totalGrossWeight: 0,
+  totalLessWeight: 0,
+  totalNetWeight: 0,
+  totalFineWeight: 0,
+});
 
 export default function CreateBill() {
   const { jewellerId } = useParams();
@@ -40,7 +48,7 @@ export default function CreateBill() {
 
   const [jeweller, setJeweller] = useState(null);
   const [loadingJeweller, setLoadingJeweller] = useState(true);
-  const [billNumber, setBillNumber] = useState('EST-0001');
+  const [billNumber, setBillNumber] = useState('00001');
   const [billDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [billTime] = useState(() =>
     new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })
@@ -70,34 +78,17 @@ export default function CreateBill() {
     setLoadingJeweller(true);
     Promise.all([
       api.get(`/jewellers/${jewellerId}`),
-      api.get('/bills/next-number').catch(() => ({ data: { data: { billNumber: 'EST-0001' } } })),
+      api.get('/bills/next-number').catch(() => ({ data: { data: { billNumber: '00001' } } })),
     ])
       .then(([jRes, nRes]) => {
         setJeweller(jRes.data.data);
-        setBillNumber(nRes.data.data?.billNumber || 'EST-0001');
+        setBillNumber(nRes.data.data?.billNumber || '00001');
       })
       .catch((err) => {
         setScanError(err?.response?.data?.message || 'Failed to load jeweller details.');
       })
       .finally(() => setLoadingJeweller(false));
   }, [jewellerId]);
-
-  const allowedCategoryNames = useMemo(() => {
-    if (!jeweller?.allowedCategories?.length) return null;
-    return new Set(jeweller.allowedCategories.map((c) => String(c.name || '').toLowerCase()));
-  }, [jeweller]);
-
-  const allowedTouches = useMemo(
-    () => (Array.isArray(jeweller?.allowedTouches) ? jeweller.allowedTouches : []),
-    [jeweller]
-  );
-
-  const defaultTouch = useMemo(() => {
-    if (jeweller?.defaultTouch !== null && jeweller?.defaultTouch !== undefined) {
-      return Number(jeweller.defaultTouch);
-    }
-    return allowedTouches.length > 0 ? Number(allowedTouches[0]) : 0;
-  }, [jeweller, allowedTouches]);
 
   const handleQrScan = async (rawToken) => {
     const cleaned = String(rawToken || '').trim();
@@ -113,26 +104,18 @@ export default function CreateBill() {
       const res = await api.get(endpoint);
       const scannedItem = res.data.data;
 
-      // Duplicate check
       if (items.some((it) => it.objectId === scannedItem.objectId)) {
         setScanError(`Duplicate scan blocked: ${scannedItem.objectId} is already in this bill.`);
         return;
       }
 
-      // Jeweller-specific category validation
-      if (
-        allowedCategoryNames &&
-        !allowedCategoryNames.has(String(scannedItem.category || '').toLowerCase())
-      ) {
-        setScanError(
-          `Category "${scannedItem.category}" is not allowed for ${jeweller.jewellerName}. Item ${scannedItem.objectId} was not added.`
-        );
-        return;
-      }
-
-      const touch = defaultTouch;
-      const basePurityValue = getBasePurityValue(scannedItem.purity);
-      const fineWeight = computeFine(scannedItem.netWeight, scannedItem.purity, touch);
+      const purity = String(scannedItem.purity || '').trim().toUpperCase();
+      const touch = getBasePurityValue(purity);
+      const grossWeight = round3(scannedItem.grossWeight);
+      const netWeight = round3(scannedItem.netWeight);
+      const lessWeight = round3(Math.max(0, grossWeight - netWeight));
+      const wst = ''; // Manual entry only — never assumed
+      const fineWeight = computeFine(netWeight, touch, 0);
       const amount = scannedItem.rsPrice ? Number(scannedItem.rsPrice) : 0;
 
       const newRow = {
@@ -143,20 +126,20 @@ export default function CreateBill() {
         itemDescription: scannedItem.objectName,
         categoryName: scannedItem.category,
         pcs: 1,
-        grossWeight: round3(scannedItem.grossWeight),
-        lessWeight: 0,
-        netWeight: round3(scannedItem.netWeight),
-        purity: scannedItem.purity,
-        basePurityValue,
+        grossWeight,
+        lessWeight,
+        netWeight,
+        purity,
+        basePurityValue: touch,
         touch,
-        wst: 0,
-        effectiveValue: Number((basePurityValue + touch).toFixed(3)),
+        wst,
+        effectiveValue: touch,
         fineWeight,
         amount,
       };
 
       setItems((prev) => [...prev, newRow]);
-      setScanSuccess(`Added ${scannedItem.objectId} (${scannedItem.objectName}) to bill.`);
+      setScanSuccess(`Added ${scannedItem.objectId} (${scannedItem.objectName} · ${purity}) — enter Wst.`);
     } catch (err) {
       setScanError(err?.response?.data?.message || 'Invalid or unauthorized QR token.');
     }
@@ -167,11 +150,10 @@ export default function CreateBill() {
       prev.map((row, idx) => {
         if (idx !== index) return row;
         const next = { ...row, [field]: value };
-        if (field === 'netWeight' || field === 'touch') {
-          const nw = Number(next.netWeight) || 0;
-          const t = Number(next.touch) || 0;
-          next.effectiveValue = Number((next.basePurityValue + t).toFixed(3));
-          next.fineWeight = computeFine(nw, next.purity, t);
+        if (field === 'wst') {
+          const w = Number(value) || 0;
+          next.effectiveValue = Number((next.touch + w).toFixed(3));
+          next.fineWeight = computeFine(next.netWeight, next.touch, w);
         }
         return next;
       })
@@ -185,34 +167,78 @@ export default function CreateBill() {
   };
 
   const totals = useMemo(() => {
-    const t = items.reduce(
-      (acc, it) => ({
-        totalPcs: acc.totalPcs + (Number(it.pcs) || 1),
-        totalGrossWeight: acc.totalGrossWeight + (Number(it.grossWeight) || 0),
-        totalLessWeight: acc.totalLessWeight + (Number(it.lessWeight) || 0),
-        totalNetWeight: acc.totalNetWeight + (Number(it.netWeight) || 0),
-        totalFineWeight: acc.totalFineWeight + (Number(it.fineWeight) || 0),
-        totalAmount: acc.totalAmount + (Number(it.amount) || 0),
-      }),
-      {
-        totalPcs: 0,
-        totalGrossWeight: 0,
-        totalLessWeight: 0,
-        totalNetWeight: 0,
-        totalFineWeight: 0,
-        totalAmount: 0,
+    const g22 = emptyGroup();
+    const g18 = emptyGroup();
+    let totalPcs = 0;
+    let totalGrossWeight = 0;
+    let totalLessWeight = 0;
+    let totalNetWeight = 0;
+    let totalAmount = 0;
+
+    items.forEach((it) => {
+      const pcs = Number(it.pcs) || 1;
+      const gw = Number(it.grossWeight) || 0;
+      const lw = Number(it.lessWeight) || 0;
+      const nw = Number(it.netWeight) || 0;
+      const fw = Number(it.fineWeight) || 0;
+      const amt = Number(it.amount) || 0;
+
+      totalPcs += pcs;
+      totalGrossWeight += gw;
+      totalLessWeight += lw;
+      totalNetWeight += nw;
+      totalAmount += amt;
+
+      if (it.purity === '22K') {
+        g22.itemCount += 1;
+        g22.totalPcs += pcs;
+        g22.totalGrossWeight += gw;
+        g22.totalLessWeight += lw;
+        g22.totalNetWeight += nw;
+        g22.totalFineWeight += fw;
+      } else if (it.purity === '18K') {
+        g18.itemCount += 1;
+        g18.totalPcs += pcs;
+        g18.totalGrossWeight += gw;
+        g18.totalLessWeight += lw;
+        g18.totalNetWeight += nw;
+        g18.totalFineWeight += fw;
       }
+    });
+
+    const summary22K = {
+      ...g22,
+      totalGrossWeight: round3(g22.totalGrossWeight),
+      totalLessWeight: round3(g22.totalLessWeight),
+      totalNetWeight: round3(g22.totalNetWeight),
+      totalFineWeight: round3(g22.totalFineWeight),
+    };
+    const summary18K = {
+      ...g18,
+      totalGrossWeight: round3(g18.totalGrossWeight),
+      totalLessWeight: round3(g18.totalLessWeight),
+      totalNetWeight: round3(g18.totalNetWeight),
+      totalFineWeight: round3(g18.totalFineWeight),
+    };
+    const totalFine22K = summary22K.totalFineWeight;
+    const totalFine18K = summary18K.totalFineWeight;
+    const totalFineWeight = round3(totalFine22K + totalFine18K);
+    const subTotal = round2(
+      totalAmount + (Number(summary.rateCutAmount) || 0) - (Number(summary.lessKasar) || 0)
     );
-    const subTotal =
-      t.totalAmount + (Number(summary.rateCutAmount) || 0) - (Number(summary.lessKasar) || 0);
+
     return {
-      totalPcs: t.totalPcs,
-      totalGrossWeight: round3(t.totalGrossWeight),
-      totalLessWeight: round3(t.totalLessWeight),
-      totalNetWeight: round3(t.totalNetWeight),
-      totalFineWeight: round3(t.totalFineWeight),
-      totalAmount: round2(t.totalAmount),
-      subTotal: round2(subTotal),
+      summary22K,
+      summary18K,
+      totalFine22K,
+      totalFine18K,
+      totalFineWeight,
+      totalPcs,
+      totalGrossWeight: round3(totalGrossWeight),
+      totalLessWeight: round3(totalLessWeight),
+      totalNetWeight: round3(totalNetWeight),
+      totalAmount: round2(totalAmount),
+      subTotal,
     };
   }, [items, summary.rateCutAmount, summary.lessKasar]);
 
@@ -261,7 +287,7 @@ export default function CreateBill() {
         billDate,
         billTime,
         dueDate,
-        items,
+        items: items.map((it) => ({ ...it, wst: Number(it.wst) || 0 })),
         rate: Number(summary.rate) || 0,
         rateCutWeight: Number(summary.rateCutWeight) || 0,
         rateCutAmount: Number(summary.rateCutAmount) || 0,
@@ -301,41 +327,30 @@ export default function CreateBill() {
     <div className="mx-auto max-w-6xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <div className="flex items-center gap-3">
-          <Link
-            to="/admin/jewellers"
-            className="rounded-lg border border-stone-300 p-2 text-stone-600 hover:bg-stone-100"
-          >
+          <Link to="/admin/jewellers" className="rounded-lg border border-stone-300 p-2 text-stone-600 hover:bg-stone-100">
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <div>
             <h1 className="text-2xl font-bold text-stone-900">Create Wholesale Bill</h1>
-            <p className="text-xs text-stone-500">Scan QR codes to add jewellery items automatically.</p>
+            <p className="text-xs text-stone-500">Separate 22K / 18K fine calculations with combined total fine.</p>
           </div>
         </div>
       </div>
 
-      {/* SECTION 1 & 2: Selected Jeweller Details + Bill Details */}
+      {/* SECTION 1 & 2 */}
       <div className="grid gap-4 md:grid-cols-2 print:hidden">
         <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4">
-          <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-amber-800">
-            Selected Jeweller Details
-          </h2>
+          <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-amber-800">Selected Jeweller Details</h2>
           <p className="text-lg font-bold text-stone-900">{jeweller.jewellerName}</p>
           <div className="mt-2 grid grid-cols-2 gap-1 text-xs text-stone-700">
             <p><span className="font-semibold">Owner:</span> {jeweller.ownerName}</p>
             <p><span className="font-semibold">Mobile:</span> {jeweller.mobile}</p>
             <p><span className="font-semibold">City:</span> {jeweller.city}</p>
-            <p>
-              <span className="font-semibold">Touches:</span>{' '}
-              {allowedTouches.length > 0 ? allowedTouches.join(', ') : 'Any'}
-            </p>
           </div>
         </div>
 
         <div className="rounded-xl border border-stone-200 bg-white p-4">
-          <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-stone-500">
-            Bill Details
-          </h2>
+          <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-stone-500">Bill Details</h2>
           <div className="grid grid-cols-2 gap-3 text-sm">
             <div>
               <p className="text-xs text-stone-500">Bill Number</p>
@@ -343,16 +358,11 @@ export default function CreateBill() {
             </div>
             <div>
               <p className="text-xs text-stone-500">Date &amp; Time</p>
-              <p className="font-medium text-stone-800">{billDate} · {billTime}</p>
+              <p className="font-medium text-stone-800">{billDate.split('-').reverse().join('-')} · {billTime}</p>
             </div>
             <div className="col-span-2">
               <label className="mb-1 block text-xs text-stone-500">Due Date</label>
-              <input
-                type="date"
-                value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
-                className="w-full rounded-lg border border-stone-300 px-3 py-1.5 text-sm"
-              />
+              <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className="w-full rounded-lg border border-stone-300 px-3 py-1.5 text-sm" />
             </div>
           </div>
         </div>
@@ -363,20 +373,18 @@ export default function CreateBill() {
         <h2 className="mb-3 text-sm font-bold text-stone-900">QR Scanner</h2>
         {scanError && (
           <div className="mb-3 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{scanError}</span>
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><span>{scanError}</span>
           </div>
         )}
         {scanSuccess && (
           <div className="mb-3 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{scanSuccess}</span>
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /><span>{scanSuccess}</span>
           </div>
         )}
         <QRScannerWidget onScanSuccess={handleQrScan} />
       </div>
 
-      {/* SECTION 4: Scanned Jewellery Items Table */}
+      {/* SECTION 4: Scanned Items Table */}
       <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white shadow-sm print:hidden">
         <table className="w-full text-left text-xs">
           <thead className="border-b border-stone-200 bg-stone-50 uppercase text-stone-600">
@@ -387,6 +395,7 @@ export default function CreateBill() {
               <th className="px-2 py-2.5">G. Wt</th>
               <th className="px-2 py-2.5">Less Wt</th>
               <th className="px-2 py-2.5">Net Wt</th>
+              <th className="px-2 py-2.5">Purity</th>
               <th className="px-2 py-2.5">Touch</th>
               <th className="px-2 py-2.5">Wst</th>
               <th className="px-2 py-2.5">Fine</th>
@@ -397,63 +406,38 @@ export default function CreateBill() {
           <tbody className="divide-y divide-stone-100">
             {items.length === 0 ? (
               <tr>
-                <td colSpan={11} className="px-4 py-8 text-center text-stone-400">
-                  No items scanned yet. Use the QR scanner above to insert jewellery items.
+                <td colSpan={12} className="px-4 py-8 text-center text-stone-400">
+                  No items scanned yet. Use the QR scanner above to add jewellery items.
                 </td>
               </tr>
             ) : (
               items.map((row, idx) => (
-                <tr key={row.objectId}>
+                <tr key={row.objectId} className={row.purity === '18K' ? 'bg-sky-50/40' : ''}>
                   <td className="px-2 py-2">{row.srNo}</td>
                   <td className="px-2 py-2 font-medium text-stone-900">
-                    {row.itemDescription}{' '}
-                    <span className="text-stone-400">({row.objectId} · {row.purity})</span>
+                    {row.itemDescription} <span className="text-stone-400">({row.objectId})</span>
                   </td>
                   <td className="px-2 py-2">{row.pcs}</td>
                   <td className="px-2 py-2">{Number(row.grossWeight).toFixed(3)}</td>
-                  <td className="px-2 py-2">
-                    <input
-                      type="number"
-                      step="0.001"
-                      value={row.lessWeight}
-                      onChange={(e) => updateRow(idx, 'lessWeight', e.target.value)}
-                      className="w-16 rounded border border-stone-300 px-1.5 py-0.5 text-xs"
-                    />
-                  </td>
+                  <td className="px-2 py-2">{Number(row.lessWeight).toFixed(3)}</td>
                   <td className="px-2 py-2 font-semibold">{Number(row.netWeight).toFixed(3)}</td>
                   <td className="px-2 py-2">
-                    {allowedTouches.length > 0 ? (
-                      <select
-                        value={row.touch}
-                        onChange={(e) => updateRow(idx, 'touch', Number(e.target.value))}
-                        className="rounded border border-stone-300 px-1.5 py-0.5 text-xs"
-                      >
-                        {allowedTouches.map((t) => (
-                          <option key={t} value={t}>{t}</option>
-                        ))}
-                      </select>
-                    ) : (
-                      <input
-                        type="number"
-                        step="0.1"
-                        value={row.touch}
-                        onChange={(e) => updateRow(idx, 'touch', e.target.value)}
-                        className="w-14 rounded border border-stone-300 px-1.5 py-0.5 text-xs"
-                      />
-                    )}
+                    <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${row.purity === '22K' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}`}>
+                      {row.purity}
+                    </span>
                   </td>
+                  <td className="px-2 py-2 font-semibold">{row.touch}</td>
                   <td className="px-2 py-2">
                     <input
                       type="number"
-                      step="0.1"
+                      step="0.01"
+                      placeholder="0.00"
                       value={row.wst}
                       onChange={(e) => updateRow(idx, 'wst', e.target.value)}
-                      className="w-14 rounded border border-stone-300 px-1.5 py-0.5 text-xs"
+                      className="w-16 rounded border border-amber-400 px-1.5 py-0.5 text-xs focus:outline-none"
                     />
                   </td>
-                  <td className="px-2 py-2 font-bold text-amber-800">
-                    {Number(row.fineWeight).toFixed(3)}
-                  </td>
+                  <td className="px-2 py-2 font-bold text-amber-800">{Number(row.fineWeight).toFixed(3)}</td>
                   <td className="px-2 py-2">
                     <input
                       type="number"
@@ -464,12 +448,7 @@ export default function CreateBill() {
                     />
                   </td>
                   <td className="px-2 py-2 text-center">
-                    <button
-                      type="button"
-                      onClick={() => removeRow(idx)}
-                      className="rounded p-1 text-red-600 hover:bg-red-50"
-                      title="Remove item"
-                    >
+                    <button type="button" onClick={() => removeRow(idx)} className="rounded p-1 text-red-600 hover:bg-red-50">
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </td>
@@ -480,43 +459,65 @@ export default function CreateBill() {
         </table>
       </div>
 
-      {/* SECTION 5: Bill Summary */}
-      <div className="grid gap-4 md:grid-cols-2 print:hidden">
-        <div className="space-y-3 rounded-xl border border-stone-200 bg-white p-4 text-xs">
-          <h2 className="text-sm font-bold text-stone-900">Additional Details</h2>
-          <div className="grid grid-cols-2 gap-2">
-            <input type="number" step="0.01" placeholder="Rate" value={summary.rate} onChange={(e) => setSummary({ ...summary, rate: e.target.value })} className="rounded border border-stone-300 px-2.5 py-1.5" />
-            <input type="number" step="0.001" placeholder="Rate Cut Weight" value={summary.rateCutWeight} onChange={(e) => setSummary({ ...summary, rateCutWeight: e.target.value })} className="rounded border border-stone-300 px-2.5 py-1.5" />
-            <input type="number" step="0.01" placeholder="Rate Cut Amt" value={summary.rateCutAmount} onChange={(e) => setSummary({ ...summary, rateCutAmount: e.target.value })} className="rounded border border-stone-300 px-2.5 py-1.5" />
-            <input type="number" step="0.001" placeholder="Fine Kasar" value={summary.fineKasar} onChange={(e) => setSummary({ ...summary, fineKasar: e.target.value })} className="rounded border border-stone-300 px-2.5 py-1.5" />
-            <input type="number" step="0.01" placeholder="Less / Kasar" value={summary.lessKasar} onChange={(e) => setSummary({ ...summary, lessKasar: e.target.value })} className="rounded border border-stone-300 px-2.5 py-1.5" />
-            <input type="number" step="0.001" placeholder="HM/RO/Oth. Fine" value={summary.hmRoOtherFine} onChange={(e) => setSummary({ ...summary, hmRoOtherFine: e.target.value })} className="rounded border border-stone-300 px-2.5 py-1.5" />
-            <input type="text" placeholder="Salesman" value={summary.salesman} onChange={(e) => setSummary({ ...summary, salesman: e.target.value })} className="rounded border border-stone-300 px-2.5 py-1.5" />
-            <input type="text" placeholder="Gold Balance" value={summary.goldBalance} onChange={(e) => setSummary({ ...summary, goldBalance: e.target.value })} className="rounded border border-stone-300 px-2.5 py-1.5" />
-            <input type="text" placeholder="Amount Balance" value={summary.amountBalance} onChange={(e) => setSummary({ ...summary, amountBalance: e.target.value })} className="rounded border border-stone-300 px-2.5 py-1.5" />
-            <input type="text" placeholder="Remarks" value={summary.remarks} onChange={(e) => setSummary({ ...summary, remarks: e.target.value })} className="rounded border border-stone-300 px-2.5 py-1.5" />
+      {/* SECTION 5: Separate 22K / 18K & Combined Summaries */}
+      <div className="grid gap-4 md:grid-cols-3 print:hidden">
+        <div className="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50/40 p-4 text-xs">
+          <h3 className="text-sm font-bold text-amber-900">22K Summary (Touch: 92)</h3>
+          <div className="flex justify-between"><span>Items / Pcs</span><span className="font-semibold">{totals.summary22K.itemCount} / {totals.summary22K.totalPcs}</span></div>
+          <div className="flex justify-between"><span>Gross Weight</span><span className="font-semibold">{totals.summary22K.totalGrossWeight.toFixed(3)} g</span></div>
+          <div className="flex justify-between"><span>Less Weight</span><span className="font-semibold">{totals.summary22K.totalLessWeight.toFixed(3)} g</span></div>
+          <div className="flex justify-between"><span>Net Weight</span><span className="font-semibold">{totals.summary22K.totalNetWeight.toFixed(3)} g</span></div>
+          <div className="flex justify-between border-t border-amber-200 pt-1 text-sm font-bold text-amber-900">
+            <span>22K Total Fine</span><span>{totals.totalFine22K.toFixed(3)} g</span>
           </div>
         </div>
 
-        <div className="space-y-2 rounded-xl border border-stone-200 bg-white p-4 text-sm">
-          <h2 className="text-sm font-bold text-stone-900">Bill Summary</h2>
+        <div className="space-y-1.5 rounded-xl border border-sky-200 bg-sky-50/40 p-4 text-xs">
+          <h3 className="text-sm font-bold text-sky-900">18K Summary (Touch: 76)</h3>
+          <div className="flex justify-between"><span>Items / Pcs</span><span className="font-semibold">{totals.summary18K.itemCount} / {totals.summary18K.totalPcs}</span></div>
+          <div className="flex justify-between"><span>Gross Weight</span><span className="font-semibold">{totals.summary18K.totalGrossWeight.toFixed(3)} g</span></div>
+          <div className="flex justify-between"><span>Less Weight</span><span className="font-semibold">{totals.summary18K.totalLessWeight.toFixed(3)} g</span></div>
+          <div className="flex justify-between"><span>Net Weight</span><span className="font-semibold">{totals.summary18K.totalNetWeight.toFixed(3)} g</span></div>
+          <div className="flex justify-between border-t border-sky-200 pt-1 text-sm font-bold text-sky-900">
+            <span>18K Total Fine</span><span>{totals.totalFine18K.toFixed(3)} g</span>
+          </div>
+        </div>
+
+        <div className="space-y-1.5 rounded-xl border border-stone-300 bg-white p-4 text-xs">
+          <h3 className="text-sm font-bold text-stone-900">Final Combined Summary</h3>
           <div className="flex justify-between"><span>Total Pcs</span><span className="font-semibold">{totals.totalPcs}</span></div>
           <div className="flex justify-between"><span>Total Gross Weight</span><span className="font-semibold">{totals.totalGrossWeight.toFixed(3)} g</span></div>
           <div className="flex justify-between"><span>Total Less Weight</span><span className="font-semibold">{totals.totalLessWeight.toFixed(3)} g</span></div>
           <div className="flex justify-between"><span>Total Net Weight</span><span className="font-semibold">{totals.totalNetWeight.toFixed(3)} g</span></div>
-          <div className="flex justify-between text-amber-800"><span className="font-semibold">Total Fine Weight</span><span className="font-bold">{totals.totalFineWeight.toFixed(3)} g</span></div>
-          <div className="flex justify-between border-t border-stone-200 pt-2 text-base font-bold">
-            <span>Total RS Amount</span>
-            <span>₹ {totals.subTotal.toFixed(2)}</span>
+          <div className="flex justify-between border-t border-stone-200 pt-1 text-sm font-bold text-amber-800">
+            <span>Combined Total Fine</span><span>{totals.totalFineWeight.toFixed(3)} g</span>
           </div>
+          <div className="flex justify-between text-sm font-bold text-stone-900">
+            <span>Total RS Amount</span><span>₹ {totals.subTotal.toFixed(2)}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Additional Fields */}
+      <div className="rounded-xl border border-stone-200 bg-white p-4 text-xs print:hidden">
+        <h2 className="mb-2 text-sm font-bold text-stone-900">Additional Summary Details</h2>
+        <div className="grid gap-2 sm:grid-cols-5">
+          <input type="number" step="0.01" placeholder="Rate" value={summary.rate} onChange={(e) => setSummary({ ...summary, rate: e.target.value })} className="rounded border border-stone-300 px-2.5 py-1.5" />
+          <input type="number" step="0.001" placeholder="Rate Cut Wt" value={summary.rateCutWeight} onChange={(e) => setSummary({ ...summary, rateCutWeight: e.target.value })} className="rounded border border-stone-300 px-2.5 py-1.5" />
+          <input type="number" step="0.01" placeholder="Rate Cut Amt" value={summary.rateCutAmount} onChange={(e) => setSummary({ ...summary, rateCutAmount: e.target.value })} className="rounded border border-stone-300 px-2.5 py-1.5" />
+          <input type="number" step="0.001" placeholder="Fine Kasar" value={summary.fineKasar} onChange={(e) => setSummary({ ...summary, fineKasar: e.target.value })} className="rounded border border-stone-300 px-2.5 py-1.5" />
+          <input type="number" step="0.01" placeholder="Less / Kasar" value={summary.lessKasar} onChange={(e) => setSummary({ ...summary, lessKasar: e.target.value })} className="rounded border border-stone-300 px-2.5 py-1.5" />
+          <input type="number" step="0.001" placeholder="HM/RO/Oth. Fine" value={summary.hmRoOtherFine} onChange={(e) => setSummary({ ...summary, hmRoOtherFine: e.target.value })} className="rounded border border-stone-300 px-2.5 py-1.5" />
+          <input type="text" placeholder="Salesman" value={summary.salesman} onChange={(e) => setSummary({ ...summary, salesman: e.target.value })} className="rounded border border-stone-300 px-2.5 py-1.5" />
+          <input type="text" placeholder="Gold Balance" value={summary.goldBalance} onChange={(e) => setSummary({ ...summary, goldBalance: e.target.value })} className="rounded border border-stone-300 px-2.5 py-1.5" />
+          <input type="text" placeholder="Amount Balance" value={summary.amountBalance} onChange={(e) => setSummary({ ...summary, amountBalance: e.target.value })} className="rounded border border-stone-300 px-2.5 py-1.5" />
+          <input type="text" placeholder="Remarks" value={summary.remarks} onChange={(e) => setSummary({ ...summary, remarks: e.target.value })} className="rounded border border-stone-300 px-2.5 py-1.5" />
         </div>
       </div>
 
       {/* SECTION 6: Actions */}
       <div className="flex flex-wrap justify-end gap-2 print:hidden">
-        <button type="button" onClick={() => navigate('/admin/jewellers')} className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">
-          Cancel Bill
-        </button>
+        <button type="button" onClick={() => navigate('/admin/jewellers')} className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">Cancel Bill</button>
         <button type="button" onClick={() => setPreviewOpen(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">
           <Eye className="h-4 w-4" /> Preview Bill
         </button>
@@ -527,26 +528,22 @@ export default function CreateBill() {
           <CheckCircle2 className="h-4 w-4" /> Finalize Bill
         </button>
         <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-4 py-2 text-sm font-semibold text-white hover:bg-black">
-          <Printer className="h-4 w-4" /> Print Estimate
+          <Printer className="h-4 w-4" /> Print A4 Estimate
         </button>
       </div>
 
-      {/* Print Preview Modal */}
       {previewOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:hidden">
           <div className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl">
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-sm font-bold text-stone-900">Estimate Preview</h3>
-              <button type="button" onClick={() => setPreviewOpen(false)} className="rounded p-1 hover:bg-stone-100">
-                <X className="h-5 w-5" />
-              </button>
+              <h3 className="text-sm font-bold text-stone-900">A4 Estimate Preview</h3>
+              <button type="button" onClick={() => setPreviewOpen(false)} className="rounded p-1 hover:bg-stone-100"><X className="h-5 w-5" /></button>
             </div>
             <EstimatePrint bill={currentBillSnapshot} />
           </div>
         </div>
       )}
 
-      {/* Print-only Estimate */}
       <div className="hidden print:block">
         <EstimatePrint bill={currentBillSnapshot} />
       </div>
