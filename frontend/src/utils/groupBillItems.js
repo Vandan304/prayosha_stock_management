@@ -8,16 +8,15 @@ const normalize = (v) =>
     .replace(/\s+/g, ' ');
 
 export const getBillGroupKey = (item) => {
-  const category = normalize(item.categoryName || item.category || '');
-  const description = normalize(item.itemDescription || item.objectName || '');
+  const category = normalize(item.categoryName || item.category || item.itemDescription || item.objectName || '');
   const purity = normalize(item.purity || '');
   const touch = Number(item.touch || 0);
-  return `${category}|${description}|${purity}|${touch}`;
+  return `${category}|${purity}|${touch}`;
 };
 
 /**
- * Groups individual bill items that share the same normalized:
- *   Category + Item Description/Object Name + Purity + Touch
+ * Groups individual bill items immediately by normalized:
+ *   Category + Purity + Touch
  * Preserves every individual item inside `group.members` for traceability,
  * individual removal, and Sold status updates.
  */
@@ -36,13 +35,14 @@ export const groupBillItems = (items = []) => {
         : Math.max(0, gw - nw);
     const fw = Number(item.fineWeight) || 0;
     const amt = Number(item.amount) || 0;
+    const categoryLabel = item.categoryName || item.category || item.itemDescription || item.objectName || '';
 
     if (!map.has(key)) {
       const group = {
         key,
         srNo: groups.length + 1,
-        categoryName: item.categoryName || item.category || '',
-        itemDescription: item.itemDescription || item.objectName || '',
+        categoryName: categoryLabel,
+        itemDescription: categoryLabel,
         purity: normalize(item.purity),
         touch: Number(item.touch) || 0,
         wst: item.wst ?? '',
