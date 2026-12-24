@@ -37,18 +37,28 @@ export default function EstimatePrint({ bill }) {
             margin: 10mm;
           }
           html, body {
-            width: 210mm;
-            min-height: 297mm;
-            margin: 0;
-            padding: 0;
+            width: 210mm !important;
+            min-height: 297mm !important;
+            margin: 0 !important;
+            padding: 0 !important;
+          }
+          body * {
+            visibility: hidden;
+          }
+          .estimate-print-sheet,
+          .estimate-print-sheet * {
+            visibility: visible;
           }
           .estimate-print-sheet {
-            width: 190mm;
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 190mm !important;
             min-height: 277mm;
-            margin: 0 auto;
-            padding: 0;
+            margin: 0 auto !important;
+            padding: 0 !important;
             box-sizing: border-box;
-            transform: none;
+            transform: none !important;
           }
         }
       `}</style>
