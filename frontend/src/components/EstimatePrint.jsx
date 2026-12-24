@@ -18,21 +18,21 @@ function EstimateCopy({ bill }) {
     <div className="estimate-copy border-[1.5px] border-black bg-white text-black">
       {/* Header: ESTIMATE top-left, Selected Jeweller centered */}
       <div className="relative border-b border-black px-2.5 py-1.5">
-        <span className="absolute left-2.5 top-1.5 text-[17px] font-bold tracking-widest uppercase">
+        <span className="absolute left-2.5 top-1.5 text-[15px] font-bold tracking-widest uppercase">
           ESTIMATE
         </span>
         <div className="text-center">
-          <h2 className="text-[21px] font-bold uppercase tracking-wide leading-tight">
+          <h2 className="text-[19px] font-bold uppercase tracking-wide leading-tight">
             {j.jewellerName || '—'}
           </h2>
-          <p className="text-[17.5px] leading-tight">
+          <p className="text-[15.5px] leading-tight">
             Owner: {j.ownerName || '—'} | Mobile: {j.mobile || '—'} | City: {j.city || '—'}
           </p>
         </div>
       </div>
 
       {/* Bill No, Date, Time */}
-      <div className="flex justify-between border-b border-black px-2.5 py-1 text-[17.5px]">
+      <div className="flex justify-between border-b border-black px-2.5 py-1 text-[15.5px]">
         <span><strong>Bill No.:</strong> {bill.billNumber}</span>
         <span><strong>Date:</strong> {formatDDMMYYYY(bill.billDate)}</span>
         <span><strong>Time:</strong> {bill.billTime}</span>
@@ -40,7 +40,7 @@ function EstimateCopy({ bill }) {
 
       {/* Item Table Area */}
       <div>
-        <table className="w-full border-collapse text-[16.5px]">
+        <table className="w-full border-collapse text-[14.5px]">
           <thead>
             <tr className="border-b border-black bg-stone-100">
               <th className="border-r border-black px-0.5 py-1 text-center w-[5%]">Sr.</th>
@@ -60,8 +60,9 @@ function EstimateCopy({ bill }) {
             {items.map((it, idx) => (
               <tr key={`${it.objectId}-${idx}`} className="border-b border-stone-300">
                 <td className="border-r border-black px-0.5 py-1 text-center">{it.srNo || idx + 1}</td>
-                <td className="border-r border-black px-1 py-1 truncate">
-                  {it.itemDescription} ({it.objectId})
+                <td className="border-r border-black px-1 py-1 leading-tight">
+                  <div>{it.itemDescription}</div>
+                  <div className="text-[13px] font-semibold">({it.objectId})</div>
                 </td>
                 <td className="border-r border-black px-0.5 py-1 text-center">{it.pcs}</td>
                 <td className="border-r border-black px-0.5 py-1 text-right">{Number(it.grossWeight).toFixed(3)}</td>
@@ -81,7 +82,7 @@ function EstimateCopy({ bill }) {
       {/* Totals, Summary & Signatures */}
       <div className="border-t border-black">
         {/* Received Total Row */}
-        <table className="w-full border-collapse text-[16.5px]">
+        <table className="w-full border-collapse text-[14.5px]">
           <tfoot>
             <tr className="border-b border-black font-bold bg-stone-50">
               <td className="border-r border-black px-1 py-1 text-right w-[29%]">Received Total</td>
@@ -97,14 +98,14 @@ function EstimateCopy({ bill }) {
         </table>
 
         {/* 22K / 18K / Combined Fine Row */}
-        <div className="grid grid-cols-3 border-b border-black bg-stone-50 px-2.5 py-1 text-[17px] font-semibold">
+        <div className="grid grid-cols-3 border-b border-black bg-stone-50 px-2.5 py-1 text-[15px] font-semibold">
           <span>22K Fine: {totalFine22K.toFixed(3)} g</span>
           <span className="text-center">18K Fine: {totalFine18K.toFixed(3)} g</span>
           <span className="text-right font-bold">Total Fine: {combinedTotalFine.toFixed(3)} g</span>
         </div>
 
         {/* Summary & Balances */}
-        <div className="grid grid-cols-2 border-b border-black text-[17px]">
+        <div className="grid grid-cols-2 border-b border-black text-[15px]">
           <div className="border-r border-black px-2.5 py-1.5 space-y-0.5">
             <p><strong>Remarks:</strong> {bill.remarks || '—'}</p>
             <p><strong>Salesman:</strong> {bill.salesman || '—'}</p>
@@ -117,7 +118,7 @@ function EstimateCopy({ bill }) {
             <div className="flex justify-between"><span>Rate Cut Wt / Rate:</span><span>{Number(bill.rateCutWeight || 0).toFixed(3)} / {Number(bill.rate || 0).toFixed(2)}</span></div>
             <div className="flex justify-between"><span>Rate Cut Amt:</span><span>{Number(bill.rateCutAmount || 0).toFixed(2)}</span></div>
             <div className="flex justify-between"><span>HM/RO/Oth. Fine:</span><span>{Number(bill.hmRoOtherFine || 0).toFixed(3)}</span></div>
-            <div className="flex justify-between pt-0.5 text-[18px] font-bold">
+            <div className="flex justify-between pt-0.5 text-[16px] font-bold">
               <span>Total Amount:</span>
               <span>₹ {Number(bill.subTotal ?? bill.totalAmount ?? 0).toFixed(2)}</span>
             </div>
@@ -125,7 +126,7 @@ function EstimateCopy({ bill }) {
         </div>
 
         {/* Signatures & Due Date */}
-        <div className="px-2.5 pt-7 pb-2 text-[17px]">
+        <div className="px-2.5 pt-7 pb-2 text-[15px]">
           <div className="flex justify-between items-end">
             <span className="border-t border-black pt-0.5 pr-4">Receiver&apos;s Signature</span>
             {bill.dueDate && (
@@ -175,7 +176,7 @@ export default function EstimatePrint({ bill }) {
         @media print {
           @page {
             size: A4 portrait;
-            margin: 10mm;
+            margin: 0;
           }
           html, body {
             background: #ffffff !important;
@@ -196,14 +197,15 @@ export default function EstimatePrint({ bill }) {
             position: absolute !important;
             left: 0 !important;
             top: 0 !important;
-            width: 190mm !important;
+            width: 210mm !important;
             margin: 0 !important;
-            padding: 0 !important;
+            padding: 10mm !important;
+            box-sizing: border-box !important;
             background: #ffffff !important;
             z-index: 99999 !important;
           }
           .estimate-copy {
-            width: 190mm !important;
+            width: 100% !important;
             box-sizing: border-box !important;
           }
           .estimate-page-break {
