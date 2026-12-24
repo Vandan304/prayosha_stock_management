@@ -134,7 +134,7 @@ export default function EstimatePrint({ bill }) {
   if (!bill) return null;
 
   return (
-    <div className="estimate-print-sheet mx-auto w-full max-w-[196mm] bg-white text-black font-sans">
+    <div className="estimate-print-sheet mx-auto w-full max-w-[287mm] bg-white text-black font-sans">
       <style>{`
         .estimate-print-sheet,
         .estimate-print-sheet * {
@@ -155,32 +155,36 @@ export default function EstimatePrint({ bill }) {
           page-break-inside: avoid;
         }
         .estimate-print-sheet {
-          display: flex;
-          flex-direction: column;
-          width: 196mm;
+          display: grid;
+          grid-template-columns: 1fr 1px 1fr;
+          column-gap: 3mm;
+          width: 100%;
+          max-width: 287mm;
           margin: 0 auto;
           background: #ffffff;
+          box-sizing: border-box;
         }
         .estimate-copy {
           width: 100%;
+          min-height: 196mm;
           box-sizing: border-box;
           background: #ffffff;
           color: #000000;
         }
         .estimate-cut-line {
-          border-top: 1px dashed #777777;
-          margin: 4mm 0;
+          border-left: 1px dashed #777777;
+          height: 100%;
         }
         @media print {
           @page {
-            size: A4 portrait;
-            margin: 7mm;
+            size: A4 landscape;
+            margin: 5mm;
           }
           html, body {
             background: #ffffff !important;
             color: #000000 !important;
-            width: 210mm !important;
-            height: auto !important;
+            width: 297mm !important;
+            height: 210mm !important;
             margin: 0 !important;
             padding: 0 !important;
           }
@@ -195,10 +199,11 @@ export default function EstimatePrint({ bill }) {
             position: fixed !important;
             left: 0 !important;
             top: 0 !important;
-            width: 196mm !important;
-            height: 283mm !important;
-            display: flex !important;
-            flex-direction: column !important;
+            width: 287mm !important;
+            height: 200mm !important;
+            display: grid !important;
+            grid-template-columns: 1fr 1px 1fr !important;
+            column-gap: 3mm !important;
             margin: 0 !important;
             padding: 0 !important;
             overflow: hidden !important;
@@ -206,24 +211,20 @@ export default function EstimatePrint({ bill }) {
             z-index: 99999 !important;
           }
           .estimate-copy {
-            flex: 0 0 49% !important;
-            height: 49% !important;
+            height: 198mm !important;
+            min-height: 198mm !important;
             overflow: hidden !important;
-          }
-          .estimate-cut-line {
-            flex: 0 0 auto !important;
-            margin: 2mm 0 !important;
           }
         }
       `}</style>
 
-      {/* FIRST BILL COPY */}
+      {/* LEFT BILL COPY (PORTRAIT) */}
       <EstimateCopy bill={bill} />
 
-      {/* CUTTING SEPARATOR */}
+      {/* VERTICAL CUTTING LINE */}
       <div className="estimate-cut-line" />
 
-      {/* SECOND IDENTICAL BILL COPY */}
+      {/* RIGHT IDENTICAL BILL COPY (PORTRAIT) */}
       <EstimateCopy bill={bill} />
     </div>
   );
