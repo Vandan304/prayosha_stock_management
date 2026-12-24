@@ -73,18 +73,18 @@ export default function JewelleryLabel({ item, mode = 'both' }) {
             <div className="jewellery-label-qr bg-stone-100" />
           )}
           <div className="jewellery-label-info">
-            <div className="jewellery-label-primary-row">
-              <div className="jewellery-label-primary">{item.objectId}</div>
-              {showSize && (
-                <div className="jewellery-label-size">Size: {String(item.size).trim()}</div>
-              )}
-            </div>
+            <div className="jewellery-label-primary">{item.objectId}</div>
             <div className="jewellery-label-secondary">
               Gross: {Number(item.grossWeight).toFixed(3)} g
             </div>
             <div className="jewellery-label-secondary">
               Net: {Number(item.netWeight).toFixed(3)} g
             </div>
+            {showSize && (
+              <div className="jewellery-label-secondary">
+                Size: {String(item.size).trim()}
+              </div>
+            )}
           </div>
         </div>
       )}
