@@ -104,6 +104,20 @@ export default function CreateBill() {
       const res = await api.get(endpoint);
       const scannedItem = res.data.data;
 
+      if (scannedItem.status === 'Sold') {
+        setScanError(
+          `This item has already been sold. It cannot be added to another bill. (${scannedItem.objectId} — ${scannedItem.objectName} · Status: SOLD)`
+        );
+        return;
+      }
+
+      if (scannedItem.status !== 'Available') {
+        setScanError(
+          `Item ${scannedItem.objectId} is not available for billing (Status: ${scannedItem.status}).`
+        );
+        return;
+      }
+
       if (items.some((it) => it.objectId === scannedItem.objectId)) {
         setScanError(`Duplicate scan blocked: ${scannedItem.objectId} is already in this bill.`);
         return;

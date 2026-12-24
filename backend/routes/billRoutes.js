@@ -311,11 +311,49 @@ router.post('/', async (req, res, next) => {
     }
 
     const calculated = await buildBillItemsAndTotals(payload.items || []);
-    if (payload.status === 'Finalized' && calculated.items.length === 0) {
+    const isFinalizing = payload.status === 'Finalized';
+
+    if (isFinalizing && calculated.items.length === 0) {
       return res.status(400).json({
         success: false,
         message: 'Please scan at least one jewellery item before finalizing the bill.',
       });
+    }
+
+    // Check that no item is already Sold before finalizing
+    if (isFinalizing) {
+      const itemIds = calculated.items.map((it) => it.item);
+      const soldItems = await Item.find({
+        _id: { $in: itemIds },
+        status: { $ne: 'Available' },
+      }).select('objectId objectName status');
+
+      if (soldItems.length > 0) {
+        const s = soldItems[0];
+        return res.status(409).json({
+          success: false,
+          message: 'This item has already been sold. It cannot be added to another bill.',
+          item: { objectId: s.objectId, objectName: s.objectName, status: s.status },
+        });
+      }
+
+      // Atomically mark all included Available items as Sold
+      const updateResult = await Item.updateMany(
+        { _id: { $in: itemIds }, status: 'Available' },
+        { $set: { status: 'Sold', updatedBy: req.admin.id } }
+      );
+
+      if (updateResult.modifiedCount !== itemIds.length) {
+        // Revert any items updated in this batch to avoid partial state
+        await Item.updateMany(
+          { _id: { $in: itemIds }, status: 'Sold' },
+          { $set: { status: 'Available', updatedBy: req.admin.id } }
+        );
+        return res.status(409).json({
+          success: false,
+          message: 'One or more items were already sold. Bill was not finalized.',
+        });
+      }
     }
 
     const billNumber = await generateBillNumber();

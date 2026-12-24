@@ -154,9 +154,22 @@ export default function EstimatePrint({ bill }) {
           break-inside: avoid;
           page-break-inside: avoid;
         }
+        .estimate-print-sheet {
+          display: flex;
+          flex-direction: column;
+          width: 196mm;
+          margin: 0 auto;
+          background: #ffffff;
+        }
+        .estimate-copy {
+          width: 100%;
+          box-sizing: border-box;
+          background: #ffffff;
+          color: #000000;
+        }
         .estimate-cut-line {
-          border-top: 1px dashed #666;
-          margin: 5mm 0;
+          border-top: 1px dashed #777777;
+          margin: 4mm 0;
         }
         @media print {
           @page {
@@ -183,10 +196,23 @@ export default function EstimatePrint({ bill }) {
             left: 0 !important;
             top: 0 !important;
             width: 196mm !important;
+            height: 283mm !important;
+            display: flex !important;
+            flex-direction: column !important;
             margin: 0 !important;
             padding: 0 !important;
+            overflow: hidden !important;
             background: #ffffff !important;
             z-index: 99999 !important;
+          }
+          .estimate-copy {
+            flex: 0 0 49% !important;
+            height: 49% !important;
+            overflow: hidden !important;
+          }
+          .estimate-cut-line {
+            flex: 0 0 auto !important;
+            margin: 2mm 0 !important;
           }
         }
       `}</style>
