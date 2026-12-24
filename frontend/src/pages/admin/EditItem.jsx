@@ -20,6 +20,7 @@ export default function EditItem() {
     grossWeight: '',
     netWeight: '',
     purity: '22K',
+    rsPrice: '',
     status: 'Available',
     notes: '',
   });
@@ -34,6 +35,7 @@ export default function EditItem() {
           grossWeight: data.grossWeight,
           netWeight: data.netWeight,
           purity: data.purity,
+          rsPrice: data.rsPrice ?? '',
           status: data.status,
           notes: data.notes || '',
         });
@@ -62,6 +64,7 @@ export default function EditItem() {
         netWeight: Number(net.toFixed(3)),
         purity: form.purity,
         is916: form.purity === '22K',
+        rsPrice: String(form.rsPrice).trim() === '' ? null : Number(form.rsPrice),
         notes: form.notes.trim(),
       });
 
@@ -139,6 +142,24 @@ export default function EditItem() {
                 <option key={p} value={p}>{p}</option>
               ))}
             </select>
+            {(form.purity === '22K' || form.purity === '18K') && (
+              <p className="mt-1 text-[11px] text-amber-800">
+                Backside label will display: Purity: {form.purity === '22K' ? '92' : 'R'}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-medium text-stone-700">RS Price (Optional)</label>
+            <input
+              type="number"
+              min="0"
+              step="1"
+              value={form.rsPrice}
+              onChange={(e) => setForm({ ...form, rsPrice: e.target.value })}
+              placeholder="e.g. 25000"
+              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+            />
           </div>
 
           <div>

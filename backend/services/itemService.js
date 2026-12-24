@@ -62,6 +62,17 @@ const validatePurityAnd916 = (purity, is916, confirmPurityMismatch = false) => {
   return { purity: cleanPurity, is916 };
 };
 
+const parseOptionalPrice = (value) => {
+  if (value === undefined || value === null || String(value).trim() === '') {
+    return null;
+  }
+  const num = Number(value);
+  if (!Number.isFinite(num) || num < 0) {
+    throw createError('RS Price must be a valid non-negative number.', 400);
+  }
+  return num;
+};
+
 const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export const createItem = async (payload, adminId) => {
@@ -73,6 +84,7 @@ export const createItem = async (payload, adminId) => {
     purity,
     is916 = false,
     confirmPurityMismatch = false,
+    rsPrice = null,
     notes = '',
   } = payload;
 
@@ -89,6 +101,7 @@ export const createItem = async (payload, adminId) => {
   const cleanName = category.name.trim();
   const weights = validateWeights(grossWeight, netWeight);
   const purityData = validatePurityAnd916(purity, is916, confirmPurityMismatch);
+  const cleanRsPrice = parseOptionalPrice(rsPrice);
 
   const [objectId, qrToken] = await Promise.all([
     generateObjectId(category.prefix),
@@ -107,6 +120,7 @@ export const createItem = async (payload, adminId) => {
     netWeight: weights.netWeight,
     purity: purityData.purity,
     is916: purityData.is916,
+    rsPrice: cleanRsPrice,
     status: 'Available',
     notes: typeof notes === 'string' ? notes.trim() : '',
     createdBy: adminId,
@@ -136,6 +150,7 @@ export const createItem = async (payload, adminId) => {
         netWeight: item.netWeight,
         purity: item.purity,
         is916: item.is916,
+        rsPrice: item.rsPrice,
         status: item.status,
       },
     }),
@@ -245,6 +260,7 @@ export const updateItem = async (id, payload, adminId) => {
     netWeight: item.netWeight,
     purity: item.purity,
     is916: item.is916,
+    rsPrice: item.rsPrice,
     notes: item.notes,
   };
 
@@ -275,6 +291,10 @@ export const updateItem = async (id, payload, adminId) => {
     );
     item.purity = purityData.purity;
     item.is916 = purityData.is916;
+  }
+
+  if (payload.rsPrice !== undefined) {
+    item.rsPrice = parseOptionalPrice(payload.rsPrice);
   }
 
   if (payload.notes !== undefined) {

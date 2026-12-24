@@ -61,7 +61,7 @@ export default function ItemDetails() {
     );
   }
 
-  const qrPreviewText = `Prayosha Jewellers\nObject ID: ${item.objectId}\nObject Name: ${item.objectName}`;
+  const qrPreviewText = `Token: ${item.qrToken || '—'}`;
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -134,6 +134,12 @@ export default function ItemDetails() {
               <p className="text-xs text-stone-500">Stock Status</p>
               <p className="font-semibold text-amber-800">{item.status}</p>
             </div>
+            {item.rsPrice !== null && item.rsPrice !== undefined && item.rsPrice !== '' && (
+              <div>
+                <p className="text-xs text-stone-500">RS Price</p>
+                <p className="font-semibold text-stone-900">RS: {item.rsPrice}</p>
+              </div>
+            )}
             <div>
               <p className="text-xs text-stone-500">Created Date</p>
               <p className="text-xs text-stone-700">{new Date(item.createdAt).toLocaleString()}</p>

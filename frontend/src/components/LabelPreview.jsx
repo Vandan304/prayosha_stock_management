@@ -14,14 +14,30 @@ export default function LabelPreview({ item, onPrint }) {
           </p>
         </div>
         {onPrint && (
-          <button
-            type="button"
-            onClick={() => onPrint(item)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-800"
-          >
-            <Printer className="h-3.5 w-3.5" />
-            Print
-          </button>
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => onPrint(item, 'front')}
+              className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
+            >
+              Front
+            </button>
+            <button
+              type="button"
+              onClick={() => onPrint(item, 'back')}
+              className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
+            >
+              Back
+            </button>
+            <button
+              type="button"
+              onClick={() => onPrint(item, 'both')}
+              className="inline-flex items-center gap-1 rounded-lg bg-amber-700 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-amber-800"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              Both
+            </button>
+          </div>
         )}
       </div>
 

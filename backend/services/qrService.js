@@ -25,13 +25,17 @@ export const generateUniqueQrToken = async () => {
   throw new Error('Failed to generate a unique QR token.');
 };
 
-export const generateQrPngBuffer = async ({ objectId, objectName }) => {
-  const plainText = buildQrPlainText({ objectId, objectName });
-  return QRCode.toBuffer(plainText, {
+export const generateQrPngBuffer = async (qrToken) => {
+  // Security: encode ONLY the cryptographically secure random token
+  const tokenText = String(qrToken || '').trim();
+  if (!isValidTokenFormat(tokenText)) {
+    throw createError('Invalid QR token format for QR generation.', 400);
+  }
+  return QRCode.toBuffer(tokenText, {
     type: 'png',
     errorCorrectionLevel: 'M',
     margin: 1,
-    width: 300,
+    width: 400,
     color: {
       dark: '#000000',
       light: '#FFFFFF',
@@ -52,6 +56,7 @@ const formatAdminItem = (item) => ({
   grossWeight: item.grossWeight,
   netWeight: item.netWeight,
   purity: item.purity,
+  rsPrice: item.rsPrice ?? null,
   status: item.status,
   notes: item.notes || '',
   qrToken: item.qrToken,
@@ -114,16 +119,15 @@ export const getPublicItemByQrToken = async (token) => {
   }
 
   const item = await Item.findOne({ qrToken: token.trim() }).select(
-    'objectId objectName status -_id'
+    'qrToken status -_id'
   );
 
   if (!item || item.status === 'Archived') {
-    throw createError('Jewellery item not found.', 404);
+    throw createError('Verification token not found.', 404);
   }
 
-  // Strictly return ONLY Object ID and Object Name
+  // Strictly return ONLY the meaningless random token — no jewellery or inventory info
   return {
-    objectId: item.objectId,
-    objectName: item.objectName,
+    token: item.qrToken,
   };
 };

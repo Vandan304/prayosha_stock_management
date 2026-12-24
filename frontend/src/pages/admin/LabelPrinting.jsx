@@ -14,6 +14,7 @@ export default function LabelPrinting() {
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [printMode, setPrintMode] = useState('both');
 
   const searchItems = async (qValue = query) => {
     setLoading(true);
@@ -56,13 +57,15 @@ export default function LabelPrinting() {
 
   const selectedItems = items.filter((it) => selectedIds.has(it._id));
 
-  const handlePrintSelected = () => {
+  const handlePrintSelected = (mode = 'both') => {
     if (selectedItems.length === 0) return;
-    window.print();
+    setPrintMode(mode);
+    setTimeout(() => window.print(), 50);
   };
 
-  const handlePrintSingle = (item) => {
+  const handlePrintSingle = (item, mode = 'both') => {
     setSelectedIds(new Set([item._id]));
+    setPrintMode(mode);
     setTimeout(() => window.print(), 50);
   };
 
@@ -78,15 +81,33 @@ export default function LabelPrinting() {
           </p>
         </div>
 
-        <button
-          type="button"
-          disabled={selectedItems.length === 0}
-          onClick={handlePrintSelected}
-          className="inline-flex items-center gap-2 rounded-lg bg-amber-700 px-4 py-2 text-sm font-medium text-white hover:bg-amber-800 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <Printer className="h-4 w-4" />
-          Print Selected ({selectedItems.length})
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={selectedItems.length === 0}
+            onClick={() => handlePrintSelected('front')}
+            className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Print Front Label ({selectedItems.length})
+          </button>
+          <button
+            type="button"
+            disabled={selectedItems.length === 0}
+            onClick={() => handlePrintSelected('back')}
+            className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Print Backside Label ({selectedItems.length})
+          </button>
+          <button
+            type="button"
+            disabled={selectedItems.length === 0}
+            onClick={() => handlePrintSelected('both')}
+            className="inline-flex items-center gap-2 rounded-lg bg-amber-700 px-4 py-2 text-sm font-medium text-white hover:bg-amber-800 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Printer className="h-4 w-4" />
+            Print Both Labels ({selectedItems.length})
+          </button>
+        </div>
       </div>
 
       <form
@@ -152,7 +173,7 @@ export default function LabelPrinting() {
       {/* Hidden print-only container */}
       <div className="label-print-area hidden print:block">
         {selectedItems.map((item) => (
-          <JewelleryLabel key={item._id} item={item} />
+          <JewelleryLabel key={item._id} item={item} mode={printMode} />
         ))}
       </div>
     </div>

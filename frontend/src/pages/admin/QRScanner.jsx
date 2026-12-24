@@ -209,6 +209,18 @@ export default function AdminQRScannerPage() {
                     <p className="text-xs text-stone-500">Size</p>
                     <p className="font-semibold">{item.size || '—'}</p>
                   </div>
+                  {item.rsPrice !== null && item.rsPrice !== undefined && item.rsPrice !== '' && (
+                    <div>
+                      <p className="text-xs text-stone-500">RS Price</p>
+                      <p className="font-semibold">RS: {item.rsPrice}</p>
+                    </div>
+                  )}
+                  {item.notes && (
+                    <div className="col-span-2">
+                      <p className="text-xs text-stone-500">Notes</p>
+                      <p className="text-stone-700">{item.notes}</p>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <form onSubmit={handleEditSave} className="space-y-3 text-sm">

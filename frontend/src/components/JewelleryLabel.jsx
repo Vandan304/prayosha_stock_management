@@ -2,7 +2,17 @@ import { useEffect, useState } from 'react';
 import '../styles/label-print.css';
 import api from '../services/api';
 
-export default function JewelleryLabel({ item }) {
+const formatPurityDisplay = (purity) => {
+  const normalized = String(purity || '').trim().toUpperCase();
+  if (normalized === '22K') return '92';
+  if (normalized === '18K') return 'R';
+  return normalized;
+};
+
+const hasValue = (val) =>
+  val !== undefined && val !== null && String(val).trim() !== '';
+
+export default function JewelleryLabel({ item, mode = 'both' }) {
   const [qrUrl, setQrUrl] = useState('');
 
   useEffect(() => {
@@ -40,48 +50,70 @@ export default function JewelleryLabel({ item }) {
 
   if (!item || !item.qrToken) return null;
 
+  const showFront = mode === 'both' || mode === 'front';
+  const showBack = mode === 'both' || mode === 'back';
+  const showSize = hasValue(item.size);
+  const showRsPrice =
+    hasValue(item.rsPrice) &&
+    Number.isFinite(Number(item.rsPrice)) &&
+    Number(item.rsPrice) > 0;
+
   return (
     <div className="flex flex-col gap-2">
-      {/* FACE A – Weight and Object ID */}
-      <div className="jewellery-label-face" data-face="A">
-        {qrUrl ? (
-          <img
-            src={qrUrl}
-            alt={`QR ${item.objectId}`}
-            className="jewellery-label-qr"
-          />
-        ) : (
-          <div className="jewellery-label-qr bg-stone-100" />
-        )}
-        <div className="jewellery-label-info">
-          <div className="jewellery-label-primary">{item.objectId}</div>
-          <div className="jewellery-label-secondary">
-            Gross: {Number(item.grossWeight).toFixed(3)} g
-          </div>
-          <div className="jewellery-label-secondary">
-            Net: {Number(item.netWeight).toFixed(3)} g
+      {/* FACE A – Front: QR + Object ID (+ optional Size) + Gross Weight + Net Weight */}
+      {showFront && (
+        <div className="jewellery-label-face" data-face="A">
+          {qrUrl ? (
+            <img
+              src={qrUrl}
+              alt={`QR ${item.objectId}`}
+              className="jewellery-label-qr"
+            />
+          ) : (
+            <div className="jewellery-label-qr bg-stone-100" />
+          )}
+          <div className="jewellery-label-info">
+            <div className="jewellery-label-primary-row">
+              <div className="jewellery-label-primary">{item.objectId}</div>
+              {showSize && (
+                <div className="jewellery-label-size">Size: {String(item.size).trim()}</div>
+              )}
+            </div>
+            <div className="jewellery-label-secondary">
+              Gross: {Number(item.grossWeight).toFixed(3)} g
+            </div>
+            <div className="jewellery-label-secondary">
+              Net: {Number(item.netWeight).toFixed(3)} g
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
-      {/* FACE B – Object and Purity Details (No 916 field) */}
-      <div className="jewellery-label-face" data-face="B">
-        {qrUrl ? (
-          <img
-            src={qrUrl}
-            alt={`QR ${item.objectId}`}
-            className="jewellery-label-qr"
-          />
-        ) : (
-          <div className="jewellery-label-qr bg-stone-100" />
-        )}
-        <div className="jewellery-label-info">
-          <div className="jewellery-label-primary">{item.objectName}</div>
-          <div className="jewellery-label-secondary">
-            Purity: {item.purity}
+      {/* FACE B – Back: QR + Object Name + Purity (22K→92, 18K→R) (+ optional RS Price) */}
+      {showBack && (
+        <div className="jewellery-label-face" data-face="B">
+          {qrUrl ? (
+            <img
+              src={qrUrl}
+              alt={`QR ${item.objectId}`}
+              className="jewellery-label-qr"
+            />
+          ) : (
+            <div className="jewellery-label-qr bg-stone-100" />
+          )}
+          <div className="jewellery-label-info">
+            <div className="jewellery-label-primary">{item.objectName}</div>
+            <div className="jewellery-label-secondary">
+              Purity: {formatPurityDisplay(item.purity)}
+            </div>
+            {showRsPrice && (
+              <div className="jewellery-label-secondary">
+                RS: {item.rsPrice}
+              </div>
+            )}
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

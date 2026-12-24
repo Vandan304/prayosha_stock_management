@@ -5,8 +5,8 @@
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 1.5mm;
-  padding: 1mm 1.5mm;
+  gap: 1.2mm;
+  padding: 0.75mm 1.2mm;
   background: #ffffff;
   color: #000000;
   border: 0.2mm solid #d6d3d1;
@@ -15,9 +15,11 @@
 }
 
 .jewellery-label-qr {
-  width: 12mm;
-  height: 12mm;
+  width: 13.5mm;
+  height: 13.5mm;
   flex-shrink: 0;
+  aspect-ratio: 1 / 1;
+  object-fit: contain;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }
@@ -31,21 +33,36 @@
   line-height: 1.15;
 }
 
+.jewellery-label-primary-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1mm;
+  min-width: 0;
+}
+
 .jewellery-label-primary {
-  font-size: 7.5pt;
+  font-size: 7pt;
   font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+.jewellery-label-size {
+  font-size: 5.5pt;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .jewellery-label-secondary {
-  font-size: 6.5pt;
+  font-size: 6pt;
   font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  margin-top: 0.5mm;
+  margin-top: 0.45mm;
 }
 
 @media print {

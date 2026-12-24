@@ -78,6 +78,13 @@ const itemSchema = new mongoose.Schema(
       default: false,
     },
 
+    // Optional price
+    rsPrice: {
+      type: Number,
+      default: null,
+      min: [0, 'RS Price cannot be negative'],
+    },
+
     // Stock
     status: {
       type: String,

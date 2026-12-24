@@ -102,16 +102,10 @@ export default function PublicItemView() {
             </div>
             <div className="rounded-xl bg-stone-50 p-5">
               <p className="text-xs uppercase tracking-wider text-stone-500">
-                Object ID
+                Verification ID
               </p>
-              <p className="mt-1 text-2xl font-bold text-stone-900">
-                {item.objectId}
-              </p>
-              <p className="mt-4 text-xs uppercase tracking-wider text-stone-500">
-                Item Name
-              </p>
-              <p className="mt-1 text-lg font-semibold text-amber-900">
-                {item.objectName}
+              <p className="mt-1 break-all font-mono text-sm font-semibold text-stone-700">
+                {item.token}
               </p>
             </div>
           </div>
