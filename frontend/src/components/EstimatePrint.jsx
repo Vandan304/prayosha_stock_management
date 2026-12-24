@@ -15,7 +15,7 @@ function EstimateCopy({ bill }) {
   const combinedTotalFine = Number(bill.totalFineWeight ?? totalFine22K + totalFine18K);
 
   return (
-    <div className="estimate-copy flex flex-col border-[1.5px] border-black bg-white text-black">
+    <div className="estimate-copy border-[1.5px] border-black bg-white text-black">
       {/* Header: ESTIMATE top-left, Selected Jeweller centered */}
       <div className="relative border-b border-black px-2.5 py-1.5">
         <span className="absolute left-2.5 top-1.5 text-[9px] font-bold tracking-widest uppercase">
@@ -38,8 +38,8 @@ function EstimateCopy({ bill }) {
         <span><strong>Time:</strong> {bill.billTime}</span>
       </div>
 
-      {/* Item Table Area (flex-1 pushes totals & signatures to bottom of page) */}
-      <div className="flex-1">
+      {/* Item Table Area */}
+      <div>
         <table className="w-full border-collapse text-[8.5px]">
           <thead>
             <tr className="border-b border-black bg-stone-100">
@@ -78,8 +78,8 @@ function EstimateCopy({ bill }) {
         </table>
       </div>
 
-      {/* Bottom Pinned Totals, Summary & Signatures */}
-      <div className="mt-auto border-t border-black">
+      {/* Totals, Summary & Signatures */}
+      <div className="border-t border-black">
         {/* Received Total Row */}
         <table className="w-full border-collapse text-[8.5px]">
           <tfoot>
@@ -165,7 +165,6 @@ export default function EstimatePrint({ bill }) {
         }
         .estimate-copy {
           width: 100%;
-          min-height: 277mm;
           box-sizing: border-box;
           background: #ffffff;
           color: #000000;
@@ -205,8 +204,6 @@ export default function EstimatePrint({ bill }) {
           }
           .estimate-copy {
             width: 190mm !important;
-            height: 277mm !important;
-            min-height: 277mm !important;
             box-sizing: border-box !important;
           }
           .estimate-page-break {
