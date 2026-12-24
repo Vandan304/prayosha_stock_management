@@ -84,9 +84,6 @@ function EstimateCopy({ bill }) {
                         </td>
                         <td className="border-r border-black px-1 py-1 leading-tight">
                           <div className="font-medium">{it.itemDescription}</div>
-                          {it.members?.length === 1 && it.members[0]?.objectId && (
-                            <div className="text-[13px] font-semibold">({it.members[0].objectId})</div>
-                          )}
                         </td>
                         <td className="border-r border-black px-0.5 py-1 text-center">{it.pcs}</td>
                         <td className="border-r border-black px-0.5 py-1 text-right">{Number(it.grossWeight).toFixed(3)}</td>
@@ -125,38 +122,37 @@ function EstimateCopy({ bill }) {
                     </tfoot>
                   </table>
 
-                  <div className="grid grid-cols-3 border-b border-black bg-stone-50 px-2.5 py-1 text-[15px] font-semibold">
-                    <span>22K Fine: {totalFine22K.toFixed(3)} g</span>
-                    <span className="text-center">18K Fine: {totalFine18K.toFixed(3)} g</span>
-                    <span className="text-right font-bold">Total Fine: {combinedTotalFine.toFixed(3)} g</span>
-                  </div>
-
-                  <div className="grid grid-cols-2 border-b border-black text-[15px]">
-                    <div className="border-r border-black px-2.5 py-1.5 space-y-0.5">
-                      <p><strong>Remarks:</strong> {bill.remarks || '—'}</p>
-                      <p><strong>Salesman:</strong> {bill.salesman || '—'}</p>
-                      <p><strong>Gold Balance:</strong> {bill.goldBalance || '—'}</p>
-                      <p><strong>Amount Balance:</strong> {bill.amountBalance || '—'}</p>
+                  <div className="border-b border-black px-2.5 py-2 text-[14px] space-y-1">
+                    <div className="flex justify-between">
+                      <span className="font-semibold">Today&apos;s Rate:</span>
+                      <span className="font-bold">₹ {Number(bill.todaysRate || 0).toFixed(2)}</span>
                     </div>
-                    <div className="px-2.5 py-1.5 space-y-0.5">
-                      <div className="flex justify-between"><span>Fine Kasar:</span><span>{Number(bill.fineKasar || 0).toFixed(3)}</span></div>
-                      <div className="flex justify-between"><span>Less / Kasar:</span><span>{Number(bill.lessKasar || 0).toFixed(2)}</span></div>
-                      <div className="flex justify-between"><span>Rate Cut Wt / Rate:</span><span>{Number(bill.rateCutWeight || 0).toFixed(3)} / {Number(bill.rate || 0).toFixed(2)}</span></div>
-                      <div className="flex justify-between"><span>Rate Cut Amt:</span><span>{Number(bill.rateCutAmount || 0).toFixed(2)}</span></div>
-                      <div className="flex justify-between"><span>HM/RO/Oth. Fine:</span><span>{Number(bill.hmRoOtherFine || 0).toFixed(3)}</span></div>
-                      <div className="flex justify-between pt-0.5 text-[16px] font-bold">
-                        <span>Total Amount:</span>
-                        <span>₹ {Number(bill.subTotal ?? bill.totalAmount ?? 0).toFixed(2)}</span>
-                      </div>
+                    <div className="flex justify-between">
+                      <span>Rate Cut Wt.:</span>
+                      <span className="font-semibold">{Number(bill.rateCutWeight || 0).toFixed(3)} g</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Rate Cut Amt.:</span>
+                      <span className="font-semibold">₹ {Number(bill.rateCutAmount || 0).toFixed(2)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="font-semibold">Total Fine:</span>
+                      <span className="font-bold">{combinedTotalFine.toFixed(3)} g</span>
+                    </div>
+                    <div className="flex justify-end pt-1 text-[15px] font-bold">
+                      <span>TOTAL AMOUNT: ₹ {Number(bill.subTotal ?? bill.totalAmount ?? 0).toFixed(2)}</span>
                     </div>
                   </div>
 
-                  <div className="px-2.5 pt-7 pb-2 text-[15px]">
+                  {bill.dueDate && (
+                    <div className="px-2.5 pt-2 text-left text-[13px] font-semibold">
+                      Due Date: {formatDDMMYYYY(bill.dueDate)}
+                    </div>
+                  )}
+
+                  <div className="px-2.5 pt-7 pb-2 text-[13px]">
                     <div className="flex justify-between items-end">
-                      <span className="border-t border-black pt-0.5 pr-4">Receiver&apos;s Signature</span>
-                      {bill.dueDate && (
-                        <span className="font-semibold">Due Date: {formatDDMMYYYY(bill.dueDate)}</span>
-                      )}
+                      <span className="border-t border-black pt-0.5 pr-4">Receiver Signature</span>
                       <span className="border-t border-black pt-0.5 pl-4">Authorised Signature</span>
                     </div>
                   </div>

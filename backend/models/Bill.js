@@ -77,6 +77,7 @@ const billSchema = new mongoose.Schema(
       totalFineWeight: { type: Number, default: 0 },
     },
     totalAmount: { type: Number, default: 0 },
+    todaysRate: { type: Number, default: 0 },
     rate: { type: Number, default: 0 },
     rateCutWeight: { type: Number, default: 0 },
     rateCutAmount: { type: Number, default: 0 },

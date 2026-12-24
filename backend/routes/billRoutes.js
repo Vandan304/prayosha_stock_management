@@ -363,6 +363,15 @@ router.post('/', async (req, res, next) => {
       payload.billTime ||
       now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
 
+    const todaysRateNum = Number(payload.todaysRate ?? payload.rate ?? 0);
+    const safeTodaysRate = Number.isFinite(todaysRateNum) && todaysRateNum > 0 ? round2(todaysRateNum) : 0;
+    const rateCutAmountNum = Number(payload.rateCutAmount ?? 0);
+    const safeRateCutAmount = Number.isFinite(rateCutAmountNum) && rateCutAmountNum >= 0 ? round2(rateCutAmountNum) : 0;
+    const calculatedRateCutWeight =
+      safeTodaysRate > 0 && safeRateCutAmount > 0
+        ? round3((safeRateCutAmount * 10) / safeTodaysRate)
+        : 0;
+
     const bill = await Bill.create({
       billNumber,
       billDate,
@@ -376,9 +385,10 @@ router.post('/', async (req, res, next) => {
         city: jeweller.city,
       },
       ...calculated,
+      todaysRate: safeTodaysRate,
       rate: round2(payload.rate),
-      rateCutWeight: round3(payload.rateCutWeight),
-      rateCutAmount: round2(payload.rateCutAmount),
+      rateCutWeight: calculatedRateCutWeight,
+      rateCutAmount: safeRateCutAmount,
       fineKasar: round3(payload.fineKasar),
       lessKasar: round2(payload.lessKasar),
       hmRoOtherFine: round3(payload.hmRoOtherFine),

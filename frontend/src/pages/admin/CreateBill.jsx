@@ -66,6 +66,7 @@ export default function CreateBill() {
   const [previewOpen, setPreviewOpen] = useState(false);
 
   const [summary, setSummary] = useState({
+    todaysRate: '',
     rate: '',
     rateCutWeight: '',
     rateCutAmount: '',
@@ -77,6 +78,15 @@ export default function CreateBill() {
     remarks: '',
     salesman: '',
   });
+
+  const computedRateCutWeight = useMemo(() => {
+    const rateVal = Number(summary.todaysRate);
+    const amtVal = Number(summary.rateCutAmount);
+    if (!Number.isFinite(rateVal) || rateVal <= 0 || !Number.isFinite(amtVal) || amtVal <= 0) {
+      return 0;
+    }
+    return round3((amtVal * 10) / rateVal);
+  }, [summary.todaysRate, summary.rateCutAmount]);
 
   useEffect(() => {
     setLoadingJeweller(true);
@@ -321,8 +331,9 @@ export default function CreateBill() {
         : {},
       items,
       ...totals,
+      todaysRate: Number(summary.todaysRate) || 0,
       rate: Number(summary.rate) || 0,
-      rateCutWeight: Number(summary.rateCutWeight) || 0,
+      rateCutWeight: computedRateCutWeight,
       rateCutAmount: Number(summary.rateCutAmount) || 0,
       fineKasar: Number(summary.fineKasar) || 0,
       lessKasar: Number(summary.lessKasar) || 0,
@@ -332,7 +343,7 @@ export default function CreateBill() {
       remarks: summary.remarks,
       salesman: summary.salesman,
     }),
-    [billNumber, billDate, billTime, dueDate, jeweller, items, totals, summary]
+    [billNumber, billDate, billTime, dueDate, jeweller, items, totals, summary, computedRateCutWeight]
   );
 
   const handleSave = async (targetStatus = 'Draft') => {
@@ -351,8 +362,9 @@ export default function CreateBill() {
         billTime,
         dueDate,
         items: items.map((it) => ({ ...it, wst: Number(it.wst) || 0 })),
+        todaysRate: Number(summary.todaysRate) || 0,
         rate: Number(summary.rate) || 0,
-        rateCutWeight: Number(summary.rateCutWeight) || 0,
+        rateCutWeight: computedRateCutWeight,
         rateCutAmount: Number(summary.rateCutAmount) || 0,
         fineKasar: Number(summary.fineKasar) || 0,
         lessKasar: Number(summary.lessKasar) || 0,
@@ -635,21 +647,49 @@ export default function CreateBill() {
         </div>
       </div>
 
-      {/* Additional Fields */}
+      {/* Additional Fields: Today's Rate & Auto Rate Cut Weight */}
       <div className="rounded-xl border border-stone-200 bg-white p-4 text-xs print:hidden">
-        <h2 className="mb-2 text-sm font-bold text-stone-900">Additional Summary Details</h2>
-        <div className="grid gap-2 sm:grid-cols-5">
-          <input type="number" step="0.01" placeholder="Rate" value={summary.rate} onChange={(e) => setSummary({ ...summary, rate: e.target.value })} className="rounded border border-stone-300 px-2.5 py-1.5" />
-          <input type="number" step="0.001" placeholder="Rate Cut Wt" value={summary.rateCutWeight} onChange={(e) => setSummary({ ...summary, rateCutWeight: e.target.value })} className="rounded border border-stone-300 px-2.5 py-1.5" />
-          <input type="number" step="0.01" placeholder="Rate Cut Amt" value={summary.rateCutAmount} onChange={(e) => setSummary({ ...summary, rateCutAmount: e.target.value })} className="rounded border border-stone-300 px-2.5 py-1.5" />
-          <input type="number" step="0.001" placeholder="Fine Kasar" value={summary.fineKasar} onChange={(e) => setSummary({ ...summary, fineKasar: e.target.value })} className="rounded border border-stone-300 px-2.5 py-1.5" />
-          <input type="number" step="0.01" placeholder="Less / Kasar" value={summary.lessKasar} onChange={(e) => setSummary({ ...summary, lessKasar: e.target.value })} className="rounded border border-stone-300 px-2.5 py-1.5" />
-          <input type="number" step="0.001" placeholder="HM/RO/Oth. Fine" value={summary.hmRoOtherFine} onChange={(e) => setSummary({ ...summary, hmRoOtherFine: e.target.value })} className="rounded border border-stone-300 px-2.5 py-1.5" />
-          <input type="text" placeholder="Salesman" value={summary.salesman} onChange={(e) => setSummary({ ...summary, salesman: e.target.value })} className="rounded border border-stone-300 px-2.5 py-1.5" />
-          <input type="text" placeholder="Gold Balance" value={summary.goldBalance} onChange={(e) => setSummary({ ...summary, goldBalance: e.target.value })} className="rounded border border-stone-300 px-2.5 py-1.5" />
-          <input type="text" placeholder="Amount Balance" value={summary.amountBalance} onChange={(e) => setSummary({ ...summary, amountBalance: e.target.value })} className="rounded border border-stone-300 px-2.5 py-1.5" />
-          <input type="text" placeholder="Remarks" value={summary.remarks} onChange={(e) => setSummary({ ...summary, remarks: e.target.value })} className="rounded border border-stone-300 px-2.5 py-1.5" />
+        <h2 className="mb-2 text-sm font-bold text-stone-900">Today&apos;s Rate &amp; Rate Cut Calculation</h2>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div>
+            <label className="mb-1 block text-xs font-medium text-stone-700">Today&apos;s Rate (₹ per 10g)</label>
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder="e.g. 150000"
+              value={summary.todaysRate}
+              onChange={(e) => setSummary({ ...summary, todaysRate: e.target.value })}
+              className="w-full rounded border border-amber-400 px-2.5 py-1.5 text-sm font-semibold"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-stone-700">Rate Cut Amount (₹)</label>
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder="e.g. 15000"
+              value={summary.rateCutAmount}
+              onChange={(e) => setSummary({ ...summary, rateCutAmount: e.target.value })}
+              className="w-full rounded border border-stone-300 px-2.5 py-1.5 text-sm"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-stone-700">Rate Cut Weight (Auto, g)</label>
+            <input
+              type="text"
+              readOnly
+              value={computedRateCutWeight.toFixed(3)}
+              className="w-full rounded border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-sm font-bold text-amber-800"
+            />
+          </div>
         </div>
+        {summary.rateCutAmount > 0 && (!summary.todaysRate || Number(summary.todaysRate) <= 0) && (
+          <p className="mt-2 text-xs text-red-600">
+            Please enter a valid Today&apos;s Rate greater than 0 to calculate Rate Cut Weight.
+          </p>
+        )}
       </div>
 
       {/* SECTION 6: Actions */}
