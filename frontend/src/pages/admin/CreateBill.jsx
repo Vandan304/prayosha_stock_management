@@ -9,10 +9,13 @@ import {
   Trash2,
   Eye,
   X,
+  ChevronDown,
+  ChevronRight,
 } from 'lucide-react';
 import api from '../../services/api';
 import QRScannerWidget from '../../components/QRScanner';
 import EstimatePrint from '../../components/EstimatePrint';
+import { groupBillItems, getBillGroupKey } from '../../utils/groupBillItems';
 
 const round3 = (v) => Number((Number(v) || 0).toFixed(3));
 const round2 = (v) => Number((Number(v) || 0).toFixed(2));
@@ -56,6 +59,7 @@ export default function CreateBill() {
   const [dueDate, setDueDate] = useState('');
 
   const [items, setItems] = useState([]);
+  const [expandedGroups, setExpandedGroups] = useState(() => new Set());
   const [scanError, setScanError] = useState('');
   const [scanSuccess, setScanSuccess] = useState('');
   const [saving, setSaving] = useState(false);
@@ -118,8 +122,8 @@ export default function CreateBill() {
         return;
       }
 
-      if (items.some((it) => it.objectId === scannedItem.objectId)) {
-        setScanError(`Duplicate scan blocked: ${scannedItem.objectId} is already in this bill.`);
+      if (items.some((it) => it.objectId === scannedItem.objectId || it.item === scannedItem.id)) {
+        setScanError('This item is already added to this bill.');
         return;
       }
 
@@ -172,6 +176,51 @@ export default function CreateBill() {
         return next;
       })
     );
+  };
+
+  const groupedItems = useMemo(() => groupBillItems(items), [items]);
+
+  const toggleGroupExpand = (key) => {
+    setExpandedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  const updateGroupWst = (groupKey, value) => {
+    const w = Number(value) || 0;
+    setItems((prev) =>
+      prev.map((row) => {
+        if (getBillGroupKey(row) !== groupKey) return row;
+        return {
+          ...row,
+          wst: value,
+          effectiveValue: Number((row.touch + w).toFixed(3)),
+          fineWeight: computeFine(row.netWeight, row.touch, w),
+        };
+      })
+    );
+  };
+
+  const updateGroupAmount = (groupKey, totalAmt) => {
+    const num = Number(totalAmt) || 0;
+    setItems((prev) => {
+      const memberIndices = prev
+        .map((row, idx) => (getBillGroupKey(row) === groupKey ? idx : -1))
+        .filter((idx) => idx >= 0);
+      if (memberIndices.length === 0) return prev;
+      const perItem = round2(num / memberIndices.length);
+      return prev.map((row, idx) => {
+        if (!memberIndices.includes(idx)) return row;
+        const isLast = idx === memberIndices[memberIndices.length - 1];
+        const amt = isLast
+          ? round2(num - perItem * (memberIndices.length - 1))
+          : perItem;
+        return { ...row, amount: amt };
+      });
+    });
   };
 
   const removeRow = (index) => {
@@ -418,56 +467,130 @@ export default function CreateBill() {
             </tr>
           </thead>
           <tbody className="divide-y divide-stone-100">
-            {items.length === 0 ? (
+            {groupedItems.length === 0 ? (
               <tr>
                 <td colSpan={12} className="px-4 py-8 text-center text-stone-400">
                   No items scanned yet. Use the QR scanner above to add jewellery items.
                 </td>
               </tr>
             ) : (
-              items.map((row, idx) => (
-                <tr key={row.objectId} className={row.purity === '18K' ? 'bg-sky-50/40' : ''}>
-                  <td className="px-2 py-2">{row.srNo}</td>
-                  <td className="px-2 py-2 font-medium text-stone-900">
-                    {row.itemDescription} <span className="text-stone-400">({row.objectId})</span>
-                  </td>
-                  <td className="px-2 py-2">{row.pcs}</td>
-                  <td className="px-2 py-2">{Number(row.grossWeight).toFixed(3)}</td>
-                  <td className="px-2 py-2">{Number(row.lessWeight).toFixed(3)}</td>
-                  <td className="px-2 py-2 font-semibold">{Number(row.netWeight).toFixed(3)}</td>
-                  <td className="px-2 py-2">
-                    <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${row.purity === '22K' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}`}>
-                      {row.purity}
-                    </span>
-                  </td>
-                  <td className="px-2 py-2 font-semibold">{row.touch}</td>
-                  <td className="px-2 py-2">
-                    <input
-                      type="number"
-                      step="0.01"
-                      placeholder="0.00"
-                      value={row.wst}
-                      onChange={(e) => updateRow(idx, 'wst', e.target.value)}
-                      className="w-16 rounded border border-amber-400 px-1.5 py-0.5 text-xs focus:outline-none"
-                    />
-                  </td>
-                  <td className="px-2 py-2 font-bold text-amber-800">{Number(row.fineWeight).toFixed(3)}</td>
-                  <td className="px-2 py-2">
-                    <input
-                      type="number"
-                      step="1"
-                      value={row.amount}
-                      onChange={(e) => updateRow(idx, 'amount', e.target.value)}
-                      className="w-20 rounded border border-stone-300 px-1.5 py-0.5 text-xs"
-                    />
-                  </td>
-                  <td className="px-2 py-2 text-center">
-                    <button type="button" onClick={() => removeRow(idx)} className="rounded p-1 text-red-600 hover:bg-red-50">
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </td>
-                </tr>
-              ))
+              groupedItems.map((group) => {
+                const isExpanded = expandedGroups.has(group.key);
+                const hasMultiple = group.members.length > 1;
+                return (
+                  <>
+                    <tr key={group.key} className={group.purity === '18K' ? 'bg-sky-50/40' : ''}>
+                      <td className="px-2 py-2">{group.srNo}</td>
+                      <td className="px-2 py-2 font-medium text-stone-900">
+                        <div className="flex items-center gap-1.5">
+                          {hasMultiple && (
+                            <button
+                              type="button"
+                              onClick={() => toggleGroupExpand(group.key)}
+                              className="rounded p-0.5 text-stone-500 hover:bg-stone-200"
+                              title={isExpanded ? 'Collapse items' : 'Expand individual items'}
+                            >
+                              {isExpanded ? (
+                                <ChevronDown className="h-3.5 w-3.5" />
+                              ) : (
+                                <ChevronRight className="h-3.5 w-3.5" />
+                              )}
+                            </button>
+                          )}
+                          <span>
+                            {group.itemDescription}{' '}
+                            {!hasMultiple && group.members[0] && (
+                              <span className="text-stone-400">({group.members[0].objectId})</span>
+                            )}
+                            {hasMultiple && (
+                              <span className="text-[10px] font-semibold text-amber-800">
+                                ({group.pcs} items grouped)
+                              </span>
+                            )}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-2 py-2 font-semibold">{group.pcs}</td>
+                      <td className="px-2 py-2">{Number(group.grossWeight).toFixed(3)}</td>
+                      <td className="px-2 py-2">{Number(group.lessWeight).toFixed(3)}</td>
+                      <td className="px-2 py-2 font-semibold">{Number(group.netWeight).toFixed(3)}</td>
+                      <td className="px-2 py-2">
+                        <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${group.purity === '22K' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}`}>
+                          {group.purity}
+                        </span>
+                      </td>
+                      <td className="px-2 py-2 font-semibold">{group.touch}</td>
+                      <td className="px-2 py-2">
+                        <input
+                          type="number"
+                          step="0.01"
+                          placeholder="0.00"
+                          value={group.wst}
+                          onChange={(e) => updateGroupWst(group.key, e.target.value)}
+                          className="w-16 rounded border border-amber-400 px-1.5 py-0.5 text-xs focus:outline-none"
+                        />
+                      </td>
+                      <td className="px-2 py-2 font-bold text-amber-800">{Number(group.fineWeight).toFixed(3)}</td>
+                      <td className="px-2 py-2">
+                        <input
+                          type="number"
+                          step="1"
+                          value={group.amount}
+                          onChange={(e) => updateGroupAmount(group.key, e.target.value)}
+                          className="w-20 rounded border border-stone-300 px-1.5 py-0.5 text-xs"
+                        />
+                      </td>
+                      <td className="px-2 py-2 text-center">
+                        {!hasMultiple ? (
+                          <button
+                            type="button"
+                            onClick={() => removeRow(group.members[0].originalIndex)}
+                            className="rounded p-1 text-red-600 hover:bg-red-50"
+                            title="Remove item"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => toggleGroupExpand(group.key)}
+                            className="text-[10px] font-semibold text-amber-700 underline"
+                          >
+                            {isExpanded ? 'Hide' : 'Manage'}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                    {hasMultiple && isExpanded && group.members.map((m) => (
+                      <tr key={m.objectId} className="bg-stone-50 text-[11px] text-stone-600">
+                        <td className="px-2 py-1.5" />
+                        <td className="px-2 py-1.5 pl-7">
+                          <span className="font-semibold text-stone-800">{m.objectId}</span> — {m.itemDescription}
+                        </td>
+                        <td className="px-2 py-1.5">1</td>
+                        <td className="px-2 py-1.5">{Number(m.grossWeight).toFixed(3)}</td>
+                        <td className="px-2 py-1.5">{Number(m.lessWeight).toFixed(3)}</td>
+                        <td className="px-2 py-1.5">{Number(m.netWeight).toFixed(3)}</td>
+                        <td className="px-2 py-1.5">{m.purity}</td>
+                        <td className="px-2 py-1.5">{m.touch}</td>
+                        <td className="px-2 py-1.5">{Number(m.wst || 0).toFixed(2)}</td>
+                        <td className="px-2 py-1.5">{Number(m.fineWeight).toFixed(3)}</td>
+                        <td className="px-2 py-1.5">{Number(m.amount || 0).toFixed(2)}</td>
+                        <td className="px-2 py-1.5 text-center">
+                          <button
+                            type="button"
+                            onClick={() => removeRow(m.originalIndex)}
+                            className="rounded p-1 text-red-600 hover:bg-red-50"
+                            title={`Remove ${m.objectId}`}
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </>
+                );
+              })
             )}
           </tbody>
         </table>

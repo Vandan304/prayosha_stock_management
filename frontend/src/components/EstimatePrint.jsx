@@ -1,3 +1,5 @@
+import { groupBillItems } from '../utils/groupBillItems';
+
 const formatDDMMYYYY = (dateStr) => {
   if (!dateStr) return '—';
   const parts = String(dateStr).split('-');
@@ -20,7 +22,8 @@ const chunkItems = (items = []) => {
 
 function EstimateCopy({ bill }) {
   const j = bill.jewellerSnapshot || {};
-  const pages = chunkItems(bill.items || []);
+  const groupedItems = groupBillItems(bill.items || []);
+  const pages = chunkItems(groupedItems);
   const totalFine22K = Number(bill.totalFine22K ?? bill.summary22K?.totalFineWeight ?? 0);
   const totalFine18K = Number(bill.totalFine18K ?? bill.summary18K?.totalFineWeight ?? 0);
   const combinedTotalFine = Number(bill.totalFineWeight ?? totalFine22K + totalFine18K);
@@ -75,13 +78,15 @@ function EstimateCopy({ bill }) {
                   </thead>
                   <tbody>
                     {pageItems.map((it, idx) => (
-                      <tr key={`${it.objectId}-${idx}`} className="border-b border-stone-300">
+                      <tr key={`${it.key || it.objectId}-${idx}`} className="border-b border-stone-300">
                         <td className="border-r border-black px-0.5 py-1 text-center">
                           {it.srNo || pageIdx * ITEMS_PER_PAGE + idx + 1}
                         </td>
                         <td className="border-r border-black px-1 py-1 leading-tight">
-                          <div>{it.itemDescription}</div>
-                          <div className="text-[13px] font-semibold">({it.objectId})</div>
+                          <div className="font-medium">{it.itemDescription}</div>
+                          {it.members?.length === 1 && it.members[0]?.objectId && (
+                            <div className="text-[13px] font-semibold">({it.members[0].objectId})</div>
+                          )}
                         </td>
                         <td className="border-r border-black px-0.5 py-1 text-center">{it.pcs}</td>
                         <td className="border-r border-black px-0.5 py-1 text-right">{Number(it.grossWeight).toFixed(3)}</td>
