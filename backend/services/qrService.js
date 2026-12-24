@@ -11,8 +11,7 @@ const createError = (message, statusCode = 400) => {
 const isValidTokenFormat = (token) =>
   typeof token === 'string' && /^[A-Za-z0-9_-]{16,128}$/.test(token.trim());
 
-export const buildQrPlainText = ({ objectId, objectName }) =>
-  `Prayosha Jewellers\nObject ID: ${objectId}\nObject Name: ${objectName}`;
+export const buildQrPayload = (qrToken) => String(qrToken || '').trim();
 
 export const generateUniqueQrToken = async () => {
   for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -25,9 +24,9 @@ export const generateUniqueQrToken = async () => {
   throw new Error('Failed to generate a unique QR token.');
 };
 
-export const generateQrPngBuffer = async ({ objectId, objectName }) => {
-  const plainText = buildQrPlainText({ objectId, objectName });
-  return QRCode.toBuffer(plainText, {
+export const generateQrPngBuffer = async (qrToken) => {
+  const payload = buildQrPayload(qrToken);
+  return QRCode.toBuffer(payload, {
     type: 'png',
     errorCorrectionLevel: 'M',
     margin: 1,
@@ -52,8 +51,10 @@ const formatAdminItem = (item) => ({
   grossWeight: item.grossWeight,
   netWeight: item.netWeight,
   purity: item.purity,
+  is916: Boolean(item.is916),
   status: item.status,
   notes: item.notes || '',
+  rsPrice: item.rsPrice !== undefined && item.rsPrice !== null ? item.rsPrice : null,
   qrToken: item.qrToken,
   createdAt: item.createdAt,
   updatedAt: item.updatedAt,
@@ -113,17 +114,13 @@ export const getPublicItemByQrToken = async (token) => {
     throw createError('Invalid QR token.', 400);
   }
 
-  const item = await Item.findOne({ qrToken: token.trim() }).select(
-    'objectId objectName status -_id'
-  );
-
-  if (!item || item.status === 'Archived') {
-    throw createError('Jewellery item not found.', 404);
+  const exists = await Item.exists({ qrToken: token.trim(), status: { $ne: 'Archived' } });
+  if (!exists) {
+    throw createError('Invalid or unrecognized code.', 404);
   }
 
-  // Strictly return ONLY Object ID and Object Name
+  // Strictly opaque response: never expose Object ID, category, weight, size, notes, or price
   return {
-    objectId: item.objectId,
-    objectName: item.objectName,
+    reference: token.trim(),
   };
 };

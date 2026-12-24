@@ -21,6 +21,7 @@ export default function EditItem() {
     netWeight: '',
     purity: '22K',
     status: 'Available',
+    rsPrice: '',
     notes: '',
   });
 
@@ -35,6 +36,7 @@ export default function EditItem() {
           netWeight: data.netWeight,
           purity: data.purity,
           status: data.status,
+          rsPrice: data.rsPrice !== null && data.rsPrice !== undefined ? String(data.rsPrice) : '',
           notes: data.notes || '',
         });
       })
@@ -62,6 +64,7 @@ export default function EditItem() {
         netWeight: Number(net.toFixed(3)),
         purity: form.purity,
         is916: form.purity === '22K',
+        rsPrice: String(form.rsPrice).trim() === '' ? null : Number(form.rsPrice),
         notes: form.notes.trim(),
       });
 
@@ -178,6 +181,21 @@ export default function EditItem() {
               <option value="Sold">Sold</option>
               <option value="Archived">Archived</option>
             </select>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-medium text-stone-700">
+              RS Price (Optional, ₹)
+            </label>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              value={form.rsPrice}
+              onChange={(e) => setForm({ ...form, rsPrice: e.target.value })}
+              placeholder="Leave empty for blank backside"
+              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+            />
           </div>
 
           <div className="sm:col-span-2">

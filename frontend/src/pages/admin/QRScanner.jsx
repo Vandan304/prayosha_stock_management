@@ -25,6 +25,8 @@ export default function AdminQRScannerPage() {
     size: '',
     grossWeight: '',
     netWeight: '',
+    rsPrice: '',
+    notes: '',
   });
 
   const fetchAdminItem = async (scannedValue) => {
@@ -51,6 +53,11 @@ export default function AdminQRScannerPage() {
         size: res.data.data.size || '',
         grossWeight: res.data.data.grossWeight,
         netWeight: res.data.data.netWeight,
+        rsPrice:
+          res.data.data.rsPrice !== null && res.data.data.rsPrice !== undefined
+            ? String(res.data.data.rsPrice)
+            : '',
+        notes: res.data.data.notes || '',
       });
     } catch (err) {
       setItem(null);
@@ -106,6 +113,8 @@ export default function AdminQRScannerPage() {
         size: editForm.size,
         grossWeight: Number(editForm.grossWeight),
         netWeight: Number(editForm.netWeight),
+        rsPrice: String(editForm.rsPrice).trim() === '' ? null : Number(editForm.rsPrice),
+        notes: editForm.notes.trim(),
       });
       setItem((prev) => ({
         ...prev,
@@ -113,6 +122,8 @@ export default function AdminQRScannerPage() {
         size: res.data.data.size,
         grossWeight: res.data.data.grossWeight,
         netWeight: res.data.data.netWeight,
+        rsPrice: res.data.data.rsPrice ?? null,
+        notes: res.data.data.notes || '',
         updatedAt: res.data.data.updatedAt,
       }));
       setEditing(false);
@@ -203,12 +214,28 @@ export default function AdminQRScannerPage() {
                   </div>
                   <div>
                     <p className="text-xs text-stone-500">Purity</p>
-                    <p className="font-semibold">{item.purity}</p>
+                    <p className="font-semibold">
+                      {item.is916 ? `916 / ${item.purity}` : item.purity}
+                    </p>
                   </div>
-                  <div>
-                    <p className="text-xs text-stone-500">Size</p>
-                    <p className="font-semibold">{item.size || '—'}</p>
-                  </div>
+                  {item.size && item.size.trim() && (
+                    <div>
+                      <p className="text-xs text-stone-500">Size</p>
+                      <p className="font-semibold">{item.size}</p>
+                    </div>
+                  )}
+                  {item.rsPrice !== null && item.rsPrice !== undefined && Number(item.rsPrice) > 0 && (
+                    <div>
+                      <p className="text-xs text-stone-500">RS Price</p>
+                      <p className="font-semibold">₹{item.rsPrice}</p>
+                    </div>
+                  )}
+                  {item.notes && item.notes.trim() && (
+                    <div className="col-span-2">
+                      <p className="text-xs text-stone-500">Notes</p>
+                      <p className="font-medium text-stone-800 whitespace-pre-wrap">{item.notes}</p>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <form onSubmit={handleEditSave} className="space-y-3 text-sm">
@@ -255,6 +282,26 @@ export default function AdminQRScannerPage() {
                       required
                     />
                   </div>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={editForm.rsPrice}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, rsPrice: e.target.value })
+                    }
+                    placeholder="RS Price (optional, ₹)"
+                    className="w-full rounded-lg border border-stone-300 px-3 py-2"
+                  />
+                  <textarea
+                    rows={2}
+                    value={editForm.notes}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, notes: e.target.value })
+                    }
+                    placeholder="Notes (optional)"
+                    className="w-full rounded-lg border border-stone-300 px-3 py-2"
+                  />
                   <div className="flex gap-2">
                     <button
                       type="submit"

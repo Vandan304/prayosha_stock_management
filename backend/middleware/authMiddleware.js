@@ -17,6 +17,17 @@ export const loginLimiter = rateLimit({
   },
 });
 
+export const qrLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many QR lookup requests. Please try again later.',
+  },
+});
+
 export const protect = async (req, res, next) => {
   try {
     const token = req.cookies?.[AUTH_COOKIE_NAME];
