@@ -442,4 +442,23 @@ router.patch('/:id/cancel', async (req, res, next) => {
   }
 });
 
+router.delete('/:id', async (req, res, next) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid Bill ID.' });
+    }
+    const deleted = await Bill.findByIdAndDelete(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ success: false, message: 'Bill not found.' });
+    }
+    return res.status(200).json({
+      success: true,
+      message: `Bill ${deleted.billNumber} deleted.`,
+      data: { id: deleted._id, billNumber: deleted.billNumber },
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
+
 export default router;

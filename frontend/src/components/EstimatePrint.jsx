@@ -15,115 +15,124 @@ function EstimateCopy({ bill }) {
   const combinedTotalFine = Number(bill.totalFineWeight ?? totalFine22K + totalFine18K);
 
   return (
-    <div className="estimate-copy border-[1.5px] border-black bg-white text-black">
+    <div className="estimate-copy flex flex-col border-[1.5px] border-black bg-white text-black">
       {/* Header: ESTIMATE top-left, Selected Jeweller centered */}
-      <div className="relative border-b border-black px-2 py-1">
-        <span className="absolute left-2 top-1 text-[9px] font-bold tracking-widest uppercase">
+      <div className="relative border-b border-black px-2.5 py-1.5">
+        <span className="absolute left-2.5 top-1.5 text-[9px] font-bold tracking-widest uppercase">
           ESTIMATE
         </span>
         <div className="text-center">
-          <h2 className="text-xs font-bold uppercase tracking-wide leading-tight">
+          <h2 className="text-[13px] font-bold uppercase tracking-wide leading-tight">
             {j.jewellerName || '—'}
           </h2>
-          <p className="text-[9px] leading-tight">
+          <p className="text-[9.5px] leading-tight">
             Owner: {j.ownerName || '—'} | Mobile: {j.mobile || '—'} | City: {j.city || '—'}
           </p>
         </div>
       </div>
 
       {/* Bill No, Date, Time */}
-      <div className="flex justify-between border-b border-black px-2 py-0.5 text-[9px]">
+      <div className="flex justify-between border-b border-black px-2.5 py-1 text-[9.5px]">
         <span><strong>Bill No.:</strong> {bill.billNumber}</span>
         <span><strong>Date:</strong> {formatDDMMYYYY(bill.billDate)}</span>
         <span><strong>Time:</strong> {bill.billTime}</span>
       </div>
 
-      {/* Item Table */}
-      <table className="w-full border-collapse text-[8.5px]">
-        <thead>
-          <tr className="border-b border-black bg-stone-100">
-            <th className="border-r border-black px-0.5 py-0.5 text-center w-[5%]">Sr.</th>
-            <th className="border-r border-black px-1 py-0.5 text-left w-[24%]">Item Description</th>
-            <th className="border-r border-black px-0.5 py-0.5 text-center w-[5%]">Pcs</th>
-            <th className="border-r border-black px-0.5 py-0.5 text-right w-[9%]">G. Wt</th>
-            <th className="border-r border-black px-0.5 py-0.5 text-right w-[8%]">Less</th>
-            <th className="border-r border-black px-0.5 py-0.5 text-right w-[9%]">Net Wt</th>
-            <th className="border-r border-black px-0.5 py-0.5 text-center w-[6%]">Pur.</th>
-            <th className="border-r border-black px-0.5 py-0.5 text-right w-[7%]">Touch</th>
-            <th className="border-r border-black px-0.5 py-0.5 text-right w-[6%]">Wst</th>
-            <th className="border-r border-black px-0.5 py-0.5 text-right w-[10%]">Fine</th>
-            <th className="px-0.5 py-0.5 text-right w-[11%]">Amt.</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((it, idx) => (
-            <tr key={`${it.objectId}-${idx}`} className="border-b border-black">
-              <td className="border-r border-black px-0.5 py-0.5 text-center">{it.srNo || idx + 1}</td>
-              <td className="border-r border-black px-1 py-0.5 truncate">
-                {it.itemDescription} ({it.objectId})
-              </td>
-              <td className="border-r border-black px-0.5 py-0.5 text-center">{it.pcs}</td>
-              <td className="border-r border-black px-0.5 py-0.5 text-right">{Number(it.grossWeight).toFixed(3)}</td>
-              <td className="border-r border-black px-0.5 py-0.5 text-right">{Number(it.lessWeight || 0).toFixed(3)}</td>
-              <td className="border-r border-black px-0.5 py-0.5 text-right">{Number(it.netWeight).toFixed(3)}</td>
-              <td className="border-r border-black px-0.5 py-0.5 text-center font-semibold">{it.purity}</td>
-              <td className="border-r border-black px-0.5 py-0.5 text-right">{Number(it.touch || 0).toFixed(0)}</td>
-              <td className="border-r border-black px-0.5 py-0.5 text-right">{Number(it.wst || 0).toFixed(2)}</td>
-              <td className="border-r border-black px-0.5 py-0.5 text-right font-semibold">{Number(it.fineWeight).toFixed(3)}</td>
-              <td className="px-0.5 py-0.5 text-right">{Number(it.amount || 0).toFixed(2)}</td>
+      {/* Item Table Area (flex-1 pushes totals & signatures to bottom of page) */}
+      <div className="flex-1">
+        <table className="w-full border-collapse text-[8.5px]">
+          <thead>
+            <tr className="border-b border-black bg-stone-100">
+              <th className="border-r border-black px-0.5 py-1 text-center w-[5%]">Sr.</th>
+              <th className="border-r border-black px-1 py-1 text-left w-[24%]">Item Description</th>
+              <th className="border-r border-black px-0.5 py-1 text-center w-[5%]">Pcs</th>
+              <th className="border-r border-black px-0.5 py-1 text-right w-[9%]">G. Wt</th>
+              <th className="border-r border-black px-0.5 py-1 text-right w-[8%]">Less</th>
+              <th className="border-r border-black px-0.5 py-1 text-right w-[9%]">Net Wt</th>
+              <th className="border-r border-black px-0.5 py-1 text-center w-[6%]">Pur.</th>
+              <th className="border-r border-black px-0.5 py-1 text-right w-[7%]">Touch</th>
+              <th className="border-r border-black px-0.5 py-1 text-right w-[6%]">Wst</th>
+              <th className="border-r border-black px-0.5 py-1 text-right w-[10%]">Fine</th>
+              <th className="px-0.5 py-1 text-right w-[11%]">Amt.</th>
             </tr>
-          ))}
-        </tbody>
-        <tfoot>
-          <tr className="border-b border-black font-bold bg-stone-50">
-            <td colSpan={2} className="border-r border-black px-1 py-0.5 text-right">Received Total</td>
-            <td className="border-r border-black px-0.5 py-0.5 text-center">{bill.totalPcs}</td>
-            <td className="border-r border-black px-0.5 py-0.5 text-right">{Number(bill.totalGrossWeight).toFixed(3)}</td>
-            <td className="border-r border-black px-0.5 py-0.5 text-right">{Number(bill.totalLessWeight || 0).toFixed(3)}</td>
-            <td className="border-r border-black px-0.5 py-0.5 text-right">{Number(bill.totalNetWeight).toFixed(3)}</td>
-            <td colSpan={3} className="border-r border-black px-0.5 py-0.5" />
-            <td className="border-r border-black px-0.5 py-0.5 text-right">{combinedTotalFine.toFixed(3)}</td>
-            <td className="px-0.5 py-0.5 text-right">{Number(bill.totalAmount || 0).toFixed(2)}</td>
-          </tr>
-        </tfoot>
-      </table>
-
-      {/* 22K / 18K / Combined Fine Row */}
-      <div className="grid grid-cols-3 border-b border-black bg-stone-50 px-2 py-0.5 text-[9px] font-semibold">
-        <span>22K Fine: {totalFine22K.toFixed(3)} g</span>
-        <span className="text-center">18K Fine: {totalFine18K.toFixed(3)} g</span>
-        <span className="text-right font-bold">Total Fine: {combinedTotalFine.toFixed(3)} g</span>
+          </thead>
+          <tbody>
+            {items.map((it, idx) => (
+              <tr key={`${it.objectId}-${idx}`} className="border-b border-stone-300">
+                <td className="border-r border-black px-0.5 py-1 text-center">{it.srNo || idx + 1}</td>
+                <td className="border-r border-black px-1 py-1 truncate">
+                  {it.itemDescription} ({it.objectId})
+                </td>
+                <td className="border-r border-black px-0.5 py-1 text-center">{it.pcs}</td>
+                <td className="border-r border-black px-0.5 py-1 text-right">{Number(it.grossWeight).toFixed(3)}</td>
+                <td className="border-r border-black px-0.5 py-1 text-right">{Number(it.lessWeight || 0).toFixed(3)}</td>
+                <td className="border-r border-black px-0.5 py-1 text-right">{Number(it.netWeight).toFixed(3)}</td>
+                <td className="border-r border-black px-0.5 py-1 text-center font-semibold">{it.purity}</td>
+                <td className="border-r border-black px-0.5 py-1 text-right">{Number(it.touch || 0).toFixed(0)}</td>
+                <td className="border-r border-black px-0.5 py-1 text-right">{Number(it.wst || 0).toFixed(2)}</td>
+                <td className="border-r border-black px-0.5 py-1 text-right font-semibold">{Number(it.fineWeight).toFixed(3)}</td>
+                <td className="px-0.5 py-1 text-right">{Number(it.amount || 0).toFixed(2)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
 
-      {/* Summary & Balances */}
-      <div className="grid grid-cols-2 border-b border-black text-[8.5px]">
-        <div className="border-r border-black px-2 py-1 space-y-0.5">
-          <p><strong>Remarks:</strong> {bill.remarks || '—'}</p>
-          <p><strong>Salesman:</strong> {bill.salesman || '—'}</p>
-          <p><strong>Gold Balance:</strong> {bill.goldBalance || '—'}</p>
-          <p><strong>Amount Balance:</strong> {bill.amountBalance || '—'}</p>
+      {/* Bottom Pinned Totals, Summary & Signatures */}
+      <div className="mt-auto border-t border-black">
+        {/* Received Total Row */}
+        <table className="w-full border-collapse text-[8.5px]">
+          <tfoot>
+            <tr className="border-b border-black font-bold bg-stone-50">
+              <td className="border-r border-black px-1 py-1 text-right w-[29%]">Received Total</td>
+              <td className="border-r border-black px-0.5 py-1 text-center w-[5%]">{bill.totalPcs}</td>
+              <td className="border-r border-black px-0.5 py-1 text-right w-[9%]">{Number(bill.totalGrossWeight).toFixed(3)}</td>
+              <td className="border-r border-black px-0.5 py-1 text-right w-[8%]">{Number(bill.totalLessWeight || 0).toFixed(3)}</td>
+              <td className="border-r border-black px-0.5 py-1 text-right w-[9%]">{Number(bill.totalNetWeight).toFixed(3)}</td>
+              <td className="border-r border-black px-0.5 py-1 w-[19%]" />
+              <td className="border-r border-black px-0.5 py-1 text-right w-[10%]">{combinedTotalFine.toFixed(3)}</td>
+              <td className="px-0.5 py-1 text-right w-[11%]">{Number(bill.totalAmount || 0).toFixed(2)}</td>
+            </tr>
+          </tfoot>
+        </table>
+
+        {/* 22K / 18K / Combined Fine Row */}
+        <div className="grid grid-cols-3 border-b border-black bg-stone-50 px-2.5 py-1 text-[9px] font-semibold">
+          <span>22K Fine: {totalFine22K.toFixed(3)} g</span>
+          <span className="text-center">18K Fine: {totalFine18K.toFixed(3)} g</span>
+          <span className="text-right font-bold">Total Fine: {combinedTotalFine.toFixed(3)} g</span>
         </div>
-        <div className="px-2 py-1 space-y-0.5">
-          <div className="flex justify-between"><span>Fine Kasar:</span><span>{Number(bill.fineKasar || 0).toFixed(3)}</span></div>
-          <div className="flex justify-between"><span>Less / Kasar:</span><span>{Number(bill.lessKasar || 0).toFixed(2)}</span></div>
-          <div className="flex justify-between"><span>Rate Cut Wt / Rate:</span><span>{Number(bill.rateCutWeight || 0).toFixed(3)} / {Number(bill.rate || 0).toFixed(2)}</span></div>
-          <div className="flex justify-between"><span>Rate Cut Amt:</span><span>{Number(bill.rateCutAmount || 0).toFixed(2)}</span></div>
-          <div className="flex justify-between"><span>HM/RO/Oth. Fine:</span><span>{Number(bill.hmRoOtherFine || 0).toFixed(3)}</span></div>
-          <div className="flex justify-between font-bold">
-            <span>Total Amount:</span>
-            <span>{Number(bill.subTotal ?? bill.totalAmount ?? 0).toFixed(2)}</span>
+
+        {/* Summary & Balances */}
+        <div className="grid grid-cols-2 border-b border-black text-[9px]">
+          <div className="border-r border-black px-2.5 py-1.5 space-y-0.5">
+            <p><strong>Remarks:</strong> {bill.remarks || '—'}</p>
+            <p><strong>Salesman:</strong> {bill.salesman || '—'}</p>
+            <p><strong>Gold Balance:</strong> {bill.goldBalance || '—'}</p>
+            <p><strong>Amount Balance:</strong> {bill.amountBalance || '—'}</p>
+          </div>
+          <div className="px-2.5 py-1.5 space-y-0.5">
+            <div className="flex justify-between"><span>Fine Kasar:</span><span>{Number(bill.fineKasar || 0).toFixed(3)}</span></div>
+            <div className="flex justify-between"><span>Less / Kasar:</span><span>{Number(bill.lessKasar || 0).toFixed(2)}</span></div>
+            <div className="flex justify-between"><span>Rate Cut Wt / Rate:</span><span>{Number(bill.rateCutWeight || 0).toFixed(3)} / {Number(bill.rate || 0).toFixed(2)}</span></div>
+            <div className="flex justify-between"><span>Rate Cut Amt:</span><span>{Number(bill.rateCutAmount || 0).toFixed(2)}</span></div>
+            <div className="flex justify-between"><span>HM/RO/Oth. Fine:</span><span>{Number(bill.hmRoOtherFine || 0).toFixed(3)}</span></div>
+            <div className="flex justify-between pt-0.5 text-[10px] font-bold">
+              <span>Total Amount:</span>
+              <span>₹ {Number(bill.subTotal ?? bill.totalAmount ?? 0).toFixed(2)}</span>
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* Signatures & Due Date */}
-      <div className="px-2 pt-5 pb-1 text-[8.5px]">
-        <div className="flex justify-between items-end">
-          <span className="border-t border-black pt-0.5 pr-4">Receiver&apos;s Signature</span>
-          {bill.dueDate && (
-            <span className="font-semibold">Due Date: {formatDDMMYYYY(bill.dueDate)}</span>
-          )}
-          <span className="border-t border-black pt-0.5 pl-4">Authorised Signature</span>
+        {/* Signatures & Due Date */}
+        <div className="px-2.5 pt-7 pb-2 text-[9px]">
+          <div className="flex justify-between items-end">
+            <span className="border-t border-black pt-0.5 pr-4">Receiver&apos;s Signature</span>
+            {bill.dueDate && (
+              <span className="font-semibold">Due Date: {formatDDMMYYYY(bill.dueDate)}</span>
+            )}
+            <span className="border-t border-black pt-0.5 pl-4">Authorised Signature</span>
+          </div>
         </div>
       </div>
     </div>
@@ -134,7 +143,7 @@ export default function EstimatePrint({ bill }) {
   if (!bill) return null;
 
   return (
-    <div className="estimate-print-sheet mx-auto w-full max-w-[287mm] bg-white text-black font-sans">
+    <div className="estimate-print-sheet mx-auto w-full max-w-[190mm] bg-white text-black font-sans">
       <style>{`
         .estimate-print-sheet,
         .estimate-print-sheet * {
@@ -154,37 +163,26 @@ export default function EstimatePrint({ bill }) {
           break-inside: avoid;
           page-break-inside: avoid;
         }
-        .estimate-print-sheet {
-          display: grid;
-          grid-template-columns: 1fr 1px 1fr;
-          column-gap: 3mm;
-          width: 100%;
-          max-width: 287mm;
-          margin: 0 auto;
-          background: #ffffff;
-          box-sizing: border-box;
-        }
         .estimate-copy {
           width: 100%;
-          min-height: 196mm;
+          min-height: 277mm;
           box-sizing: border-box;
           background: #ffffff;
           color: #000000;
         }
-        .estimate-cut-line {
-          border-left: 1px dashed #777777;
-          height: 100%;
+        .estimate-page-break {
+          height: 16px;
         }
         @media print {
           @page {
-            size: A4 landscape;
-            margin: 5mm;
+            size: A4 portrait;
+            margin: 10mm;
           }
           html, body {
             background: #ffffff !important;
             color: #000000 !important;
-            width: 297mm !important;
-            height: 210mm !important;
+            width: 210mm !important;
+            height: auto !important;
             margin: 0 !important;
             padding: 0 !important;
           }
@@ -196,35 +194,38 @@ export default function EstimatePrint({ bill }) {
             visibility: visible !important;
           }
           .estimate-print-sheet {
-            position: fixed !important;
+            position: absolute !important;
             left: 0 !important;
             top: 0 !important;
-            width: 287mm !important;
-            height: 200mm !important;
-            display: grid !important;
-            grid-template-columns: 1fr 1px 1fr !important;
-            column-gap: 3mm !important;
+            width: 190mm !important;
             margin: 0 !important;
             padding: 0 !important;
-            overflow: hidden !important;
             background: #ffffff !important;
             z-index: 99999 !important;
           }
           .estimate-copy {
-            height: 198mm !important;
-            min-height: 198mm !important;
-            overflow: hidden !important;
+            width: 190mm !important;
+            height: 277mm !important;
+            min-height: 277mm !important;
+            box-sizing: border-box !important;
+          }
+          .estimate-page-break {
+            height: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            page-break-before: always !important;
+            break-before: page !important;
           }
         }
       `}</style>
 
-      {/* LEFT BILL COPY (PORTRAIT) */}
+      {/* PAGE 1 – FIRST COMPLETE BILL COPY */}
       <EstimateCopy bill={bill} />
 
-      {/* VERTICAL CUTTING LINE */}
-      <div className="estimate-cut-line" />
+      {/* PAGE BREAK */}
+      <div className="estimate-page-break" />
 
-      {/* RIGHT IDENTICAL BILL COPY (PORTRAIT) */}
+      {/* PAGE 2 – SECOND IDENTICAL COMPLETE BILL COPY */}
       <EstimateCopy bill={bill} />
     </div>
   );

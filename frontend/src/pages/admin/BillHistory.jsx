@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Eye, Printer, Search, X, RotateCcw } from 'lucide-react';
+import { Eye, Printer, Search, X, RotateCcw, Trash2 } from 'lucide-react';
 import api from '../../services/api';
 import EstimatePrint from '../../components/EstimatePrint';
 
@@ -87,6 +87,17 @@ export default function BillHistory() {
     setFilters(empty);
     setSearchParams({});
     loadBills(empty);
+  };
+
+  const handleDeleteBill = async (bill) => {
+    if (!window.confirm(`Delete Bill ${bill.billNumber}? This cannot be undone.`)) return;
+    try {
+      await api.delete(`/bills/${bill._id}`);
+      if (selectedBill?._id === bill._id) setSelectedBill(null);
+      await loadBills(filters);
+    } catch (err) {
+      window.alert(err?.response?.data?.message || 'Failed to delete bill.');
+    }
   };
 
   return (
@@ -267,6 +278,14 @@ export default function BillHistory() {
                       >
                         <Printer className="h-3.5 w-3.5" />
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteBill(b)}
+                        className="rounded border border-red-200 p-1 text-red-600 hover:bg-red-50"
+                        title="Delete Bill"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -280,7 +299,7 @@ export default function BillHistory() {
       {selectedBill && (
         <>
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:hidden">
-            <div className="max-h-[92vh] w-full max-w-[297mm] overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl">
+            <div className="max-h-[92vh] w-full max-w-[210mm] overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl">
               <div className="mb-3 flex items-center justify-between">
                 <h3 className="text-sm font-bold text-stone-900">Estimate — {selectedBill.billNumber} (2 Copies / A4 Portrait)</h3>
                 <div className="flex gap-2">

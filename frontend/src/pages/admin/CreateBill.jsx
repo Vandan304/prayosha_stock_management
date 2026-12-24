@@ -548,7 +548,7 @@ export default function CreateBill() {
 
       {previewOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:hidden">
-          <div className="max-h-[92vh] w-full max-w-[297mm] overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl">
+          <div className="max-h-[92vh] w-full max-w-[210mm] overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="text-sm font-bold text-stone-900">A4 Portrait Estimate Preview (210 mm × 297 mm)</h3>
               <div className="flex gap-2">
