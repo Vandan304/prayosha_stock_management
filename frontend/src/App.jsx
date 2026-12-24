@@ -20,6 +20,9 @@ import AuditLogs from './pages/admin/AuditLogs';
 import DeletedItems from './pages/admin/DeletedItems';
 import Suppliers from './pages/admin/Suppliers';
 import Purchases from './pages/admin/Purchases';
+import Jewellers from './pages/admin/Jewellers';
+import CreateBill from './pages/admin/CreateBill';
+import BillHistory from './pages/admin/BillHistory';
 
 function App() {
   return (
@@ -46,6 +49,9 @@ function App() {
             <Route path="deleted-items" element={<DeletedItems />} />
             <Route path="suppliers" element={<Suppliers />} />
             <Route path="purchases" element={<Purchases />} />
+            <Route path="jewellers" element={<Jewellers />} />
+            <Route path="billing/create/:jewellerId" element={<CreateBill />} />
+            <Route path="bills" element={<BillHistory />} />
             <Route path="settings" element={<Settings />} />
           </Route>
         </Route>

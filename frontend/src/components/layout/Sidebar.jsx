@@ -14,6 +14,8 @@ import {
   Trash2,
   Truck,
   Receipt,
+  Users,
+  FileText,
   Gem,
   X,
 } from 'lucide-react';
@@ -23,6 +25,8 @@ const NAV_ITEMS = [
   { to: '/admin/items', label: 'All Jewellery Stock', icon: Package },
   { to: '/admin/items/add', label: 'Add New Jewellery', icon: PlusCircle },
   { to: '/admin/sales', label: 'Sales & Returns', icon: ShoppingBag },
+  { to: '/admin/jewellers', label: 'Jewellers (Billing)', icon: Users },
+  { to: '/admin/bills', label: 'Bill History', icon: FileText },
   { to: '/admin/suppliers', label: 'Suppliers', icon: Truck },
   { to: '/admin/purchases', label: 'Purchases', icon: Receipt },
   { to: '/admin/movements', label: 'Stock Movements', icon: ArrowLeftRight },

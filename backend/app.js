@@ -14,6 +14,8 @@ import salesRoutes from './routes/salesRoutes.js';
 import auditRoutes from './routes/auditRoutes.js';
 import supplierRoutes from './routes/supplierRoutes.js';
 import purchaseRoutes from './routes/purchaseRoutes.js';
+import jewellerRoutes from './routes/jewellerRoutes.js';
+import billRoutes from './routes/billRoutes.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
 const app = express();
@@ -78,6 +80,8 @@ app.use('/api/sales', salesRoutes);
 app.use('/api/audit-logs', auditRoutes);
 app.use('/api/suppliers', supplierRoutes);
 app.use('/api/purchases', purchaseRoutes);
+app.use('/api/jewellers', jewellerRoutes);
+app.use('/api/bills', billRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
