@@ -122,33 +122,21 @@ function EstimateCopy({ bill }) {
                     </tfoot>
                   </table>
 
-                  <div className="border-b border-black px-2.5 py-2 text-[14px] space-y-1">
-                    <div className="flex justify-between">
-                      <span className="font-semibold">Today&apos;s Rate:</span>
-                      <span className="font-bold">₹ {Number(bill.todaysRate || 0).toFixed(2)}</span>
+                  <div className="flex items-start justify-between border-b border-black px-2.5 py-2 text-[14px]">
+                    <div className="text-left text-[13px] font-semibold">
+                      {bill.dueDate && (
+                        <span>Due Date: {formatDDMMYYYY(bill.dueDate)}</span>
+                      )}
                     </div>
-                    <div className="flex justify-between">
-                      <span>Rate Cut Wt.:</span>
-                      <span className="font-semibold">{Number(bill.rateCutWeight || 0).toFixed(3)} g</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>Rate Cut Amt.:</span>
-                      <span className="font-semibold">₹ {Number(bill.rateCutAmount || 0).toFixed(2)}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="font-semibold">Total Fine:</span>
-                      <span className="font-bold">{combinedTotalFine.toFixed(3)} g</span>
-                    </div>
-                    <div className="flex justify-end pt-1 text-[15px] font-bold">
-                      <span>TOTAL AMOUNT: ₹ {Number(bill.subTotal ?? bill.totalAmount ?? 0).toFixed(2)}</span>
+                    <div className="text-right space-y-0.5 leading-snug">
+                      <div><span className="font-semibold">Today&apos;s Rate:</span> ₹ {Number(bill.todaysRate || 0).toFixed(2)}</div>
+                      <div><span>Rate Cut Amt.:</span> ₹ {Number(bill.rateCutAmount || 0).toFixed(2)}</div>
+                      <div><span>Rate Cut Wt.:</span> {Number(bill.rateCutWeight || 0).toFixed(3)} g</div>
+                      <div><span className="font-semibold">Total Fine:</span> {combinedTotalFine.toFixed(3)} g</div>
+                      <div><span className="font-semibold">Remaining Wt.:</span> {(combinedTotalFine - Number(bill.rateCutWeight || 0)).toFixed(3)} g</div>
+                      <div className="pt-0.5 text-[15px] font-bold">TOTAL AMOUNT: ₹ {Number(bill.subTotal ?? bill.totalAmount ?? 0).toFixed(2)}</div>
                     </div>
                   </div>
-
-                  {bill.dueDate && (
-                    <div className="px-2.5 pt-2 text-left text-[13px] font-semibold">
-                      Due Date: {formatDDMMYYYY(bill.dueDate)}
-                    </div>
-                  )}
 
                   <div className="px-2.5 pt-7 pb-2 text-[13px]">
                     <div className="flex justify-between items-end">
