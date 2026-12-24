@@ -90,11 +90,6 @@ const itemSchema = new mongoose.Schema(
     },
 
     // Other
-    rsPrice: {
-      type: Number,
-      min: [0, 'RS Price cannot be negative'],
-      default: null,
-    },
     notes: {
       type: String,
       trim: true,

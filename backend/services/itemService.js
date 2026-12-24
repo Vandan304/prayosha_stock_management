@@ -62,20 +62,6 @@ const validatePurityAnd916 = (purity, is916, confirmPurityMismatch = false) => {
   return { purity: cleanPurity, is916 };
 };
 
-const parseOptionalRsPrice = (value) => {
-  if (value === undefined || value === null || String(value).trim() === '') {
-    return null;
-  }
-  const num = Number(value);
-  if (!Number.isFinite(num) || num < 0) {
-    throw createError('RS Price must be a valid non-negative number.', 400);
-  }
-  if (num === 0) {
-    return null;
-  }
-  return Math.round(num * 100) / 100;
-};
-
 const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export const createItem = async (payload, adminId) => {
@@ -88,7 +74,6 @@ export const createItem = async (payload, adminId) => {
     is916 = false,
     confirmPurityMismatch = false,
     notes = '',
-    rsPrice = null,
   } = payload;
 
   assertValidObjectId(categoryId, 'Category ID');
@@ -104,7 +89,6 @@ export const createItem = async (payload, adminId) => {
   const cleanName = category.name.trim();
   const weights = validateWeights(grossWeight, netWeight);
   const purityData = validatePurityAnd916(purity, is916, confirmPurityMismatch);
-  const parsedRsPrice = parseOptionalRsPrice(rsPrice);
 
   const [objectId, qrToken] = await Promise.all([
     generateObjectId(category.prefix),
@@ -125,7 +109,6 @@ export const createItem = async (payload, adminId) => {
     is916: purityData.is916,
     status: 'Available',
     notes: typeof notes === 'string' ? notes.trim() : '',
-    rsPrice: parsedRsPrice,
     createdBy: adminId,
     updatedBy: adminId,
   });
@@ -263,7 +246,6 @@ export const updateItem = async (id, payload, adminId) => {
     purity: item.purity,
     is916: item.is916,
     notes: item.notes,
-    rsPrice: item.rsPrice ?? null,
   };
 
   if (payload.objectName !== undefined) {
@@ -299,10 +281,6 @@ export const updateItem = async (id, payload, adminId) => {
     item.notes = typeof payload.notes === 'string' ? payload.notes.trim() : '';
   }
 
-  if (payload.rsPrice !== undefined) {
-    item.rsPrice = parseOptionalRsPrice(payload.rsPrice);
-  }
-
   item.updatedBy = adminId;
   await item.save();
 
@@ -321,7 +299,6 @@ export const updateItem = async (id, payload, adminId) => {
       purity: item.purity,
       is916: item.is916,
       notes: item.notes,
-      rsPrice: item.rsPrice ?? null,
     },
   });
 

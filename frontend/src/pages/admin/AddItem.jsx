@@ -20,7 +20,6 @@ export default function AddItem() {
     grossWeight: '',
     netWeight: '',
     purity: '22K',
-    rsPrice: '',
     notes: '',
   });
 
@@ -68,7 +67,6 @@ export default function AddItem() {
         netWeight: Number(net.toFixed(3)),
         purity: form.purity,
         is916: form.purity === '22K',
-        rsPrice: form.rsPrice.trim() === '' ? null : Number(form.rsPrice),
         notes: form.notes.trim(),
       });
       setCreatedItem(item);
@@ -89,7 +87,6 @@ export default function AddItem() {
       grossWeight: '',
       netWeight: '',
       purity: '22K',
-      rsPrice: '',
       notes: '',
     });
   };
@@ -129,18 +126,6 @@ export default function AddItem() {
             <p className="text-xs text-stone-500">Net Weight</p>
             <p className="font-medium text-stone-800">{Number(createdItem.netWeight).toFixed(3)} g</p>
           </div>
-          {createdItem.size && (
-            <div>
-              <p className="text-xs text-stone-500">Size</p>
-              <p className="font-medium text-stone-800">{createdItem.size}</p>
-            </div>
-          )}
-          {createdItem.rsPrice !== null && createdItem.rsPrice !== undefined && Number(createdItem.rsPrice) > 0 && (
-            <div>
-              <p className="text-xs text-stone-500">RS Price</p>
-              <p className="font-medium text-stone-800">RS. {createdItem.rsPrice}</p>
-            </div>
-          )}
         </div>
 
         <div className="mt-6 flex flex-wrap gap-3">
@@ -266,21 +251,6 @@ export default function AddItem() {
               value={form.netWeight}
               onChange={(e) => setForm({ ...form, netWeight: e.target.value })}
               placeholder="0.000"
-              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-amber-600 focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-medium text-stone-700">
-              RS Price (Optional, ₹)
-            </label>
-            <input
-              type="number"
-              step="0.01"
-              min="0"
-              value={form.rsPrice}
-              onChange={(e) => setForm({ ...form, rsPrice: e.target.value })}
-              placeholder="e.g. 12500"
               className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-amber-600 focus:outline-none"
             />
           </div>

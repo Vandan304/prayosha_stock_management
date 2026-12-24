@@ -14,7 +14,6 @@ export default function LabelPrinting() {
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [printMode, setPrintMode] = useState('both'); // 'both' | 'front' | 'back'
 
   const searchItems = async (qValue = query) => {
     setLoading(true);
@@ -57,23 +56,14 @@ export default function LabelPrinting() {
 
   const selectedItems = items.filter((it) => selectedIds.has(it._id));
 
-  const handlePrintSelected = (modeOverride) => {
+  const handlePrintSelected = () => {
     if (selectedItems.length === 0) return;
-    if (modeOverride) setPrintMode(modeOverride);
-    setTimeout(() => window.print(), 60);
+    window.print();
   };
 
-  const handlePrintSingle = (item, modeOverride = printMode) => {
+  const handlePrintSingle = (item) => {
     setSelectedIds(new Set([item._id]));
-    setPrintMode(modeOverride);
-    setTimeout(() => window.print(), 80);
-  };
-
-  const handleTestPrint = () => {
-    const first = selectedItems[0] || items[0];
-    if (!first) return;
-    setSelectedIds(new Set([first._id]));
-    setTimeout(() => window.print(), 80);
+    setTimeout(() => window.print(), 50);
   };
 
   return (
@@ -84,41 +74,19 @@ export default function LabelPrinting() {
             Jewellery Label Printing
           </h1>
           <p className="text-sm text-stone-500">
-            Exact 35 mm × 15 mm labels. Front shows Object ID, G/N weight, optional Size &amp; secure QR. Back shows optional RS Price.
+            Search items by Object ID, preview Face A &amp; Face B (35 mm × 15 mm), and print.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={printMode}
-            onChange={(e) => setPrintMode(e.target.value)}
-            aria-label="Print mode"
-            className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-medium text-stone-700"
-          >
-            <option value="both">Both Sides (Front &amp; Back / Duplex)</option>
-            <option value="front">Front Only</option>
-            <option value="back">Back Only (RS Price)</option>
-          </select>
-
-          <button
-            type="button"
-            disabled={items.length === 0}
-            onClick={handleTestPrint}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-medium text-stone-700 hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Test Print
-          </button>
-
-          <button
-            type="button"
-            disabled={selectedItems.length === 0}
-            onClick={() => handlePrintSelected()}
-            className="inline-flex items-center gap-2 rounded-lg bg-amber-700 px-4 py-2 text-sm font-medium text-white hover:bg-amber-800 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Printer className="h-4 w-4" />
-            Print Selected ({selectedItems.length})
-          </button>
-        </div>
+        <button
+          type="button"
+          disabled={selectedItems.length === 0}
+          onClick={handlePrintSelected}
+          className="inline-flex items-center gap-2 rounded-lg bg-amber-700 px-4 py-2 text-sm font-medium text-white hover:bg-amber-800 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <Printer className="h-4 w-4" />
+          Print Selected ({selectedItems.length})
+        </button>
       </div>
 
       <form
@@ -174,7 +142,7 @@ export default function LabelPrinting() {
                   )}
                   Select for batch print
                 </button>
-                <LabelPreview item={item} mode={printMode} onPrint={handlePrintSingle} />
+                <LabelPreview item={item} onPrint={handlePrintSingle} />
               </div>
             );
           })}
@@ -184,7 +152,7 @@ export default function LabelPrinting() {
       {/* Hidden print-only container */}
       <div className="label-print-area hidden print:block">
         {selectedItems.map((item) => (
-          <JewelleryLabel key={item._id} item={item} mode={printMode} />
+          <JewelleryLabel key={item._id} item={item} />
         ))}
       </div>
     </div>
