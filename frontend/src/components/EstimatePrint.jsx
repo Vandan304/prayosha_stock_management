@@ -17,17 +17,38 @@ export default function EstimatePrint({ bill }) {
   const combinedTotalFine = Number(bill.totalFineWeight ?? totalFine22K + totalFine18K);
 
   return (
-    <div className="estimate-print-sheet bg-white p-2 text-black font-sans text-xs">
+    <div className="estimate-print-sheet mx-auto w-full max-w-[190mm] bg-white p-2 text-black font-sans text-xs">
       <style>{`
+        .estimate-print-sheet table {
+          width: 100%;
+          table-layout: fixed;
+          border-collapse: collapse;
+        }
+        .estimate-print-sheet thead {
+          display: table-header-group;
+        }
+        .estimate-print-sheet tr {
+          break-inside: avoid;
+          page-break-inside: avoid;
+        }
         @media print {
           @page {
             size: A4 portrait;
             margin: 10mm;
           }
+          html, body {
+            width: 210mm;
+            min-height: 297mm;
+            margin: 0;
+            padding: 0;
+          }
           .estimate-print-sheet {
             width: 190mm;
+            min-height: 277mm;
             margin: 0 auto;
             padding: 0;
+            box-sizing: border-box;
+            transform: none;
           }
         }
       `}</style>

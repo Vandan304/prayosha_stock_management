@@ -24,12 +24,26 @@ const getBasePurityValue = (purity) => {
 };
 
 const generateBillNumber = async () => {
-  const counter = await Counter.findOneAndUpdate(
-    { key: 'ESTIMATE_BILL_5D' },
-    { $inc: { seq: 1 } },
-    { new: true, upsert: true }
-  );
-  return String(counter.seq).padStart(5, '0');
+  const MAX_RETRIES = 10;
+  for (let attempt = 1; attempt <= MAX_RETRIES; attempt += 1) {
+    try {
+      const counter = await Counter.findOneAndUpdate(
+        { counterKey: 'ESTIMATE_BILL_5D' },
+        {
+          $inc: { sequence: 1 },
+          $setOnInsert: { prefix: 'EST' },
+        },
+        { new: true, upsert: true, setDefaultsOnInsert: true }
+      );
+      const candidate = String(counter.sequence).padStart(5, '0');
+      const exists = await Bill.exists({ billNumber: candidate });
+      if (!exists) return candidate;
+    } catch (err) {
+      if (err.code === 11000 && attempt < MAX_RETRIES) continue;
+      throw err;
+    }
+  }
+  throw new Error('Failed to generate a unique bill number.');
 };
 
 const emptyGroup = () => ({
@@ -152,8 +166,8 @@ const buildBillItemsAndTotals = async (rawItems = []) => {
 
 router.get('/next-number', async (req, res, next) => {
   try {
-    const counter = await Counter.findOne({ key: 'ESTIMATE_BILL_5D' });
-    const nextSeq = (counter?.seq || 0) + 1;
+    const counter = await Counter.findOne({ counterKey: 'ESTIMATE_BILL_5D' });
+    const nextSeq = (counter?.sequence || 0) + 1;
     return res.status(200).json({
       success: true,
       data: { billNumber: String(nextSeq).padStart(5, '0') },

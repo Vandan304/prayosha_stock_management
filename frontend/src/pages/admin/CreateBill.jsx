@@ -534,10 +534,15 @@ export default function CreateBill() {
 
       {previewOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:hidden">
-          <div className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl">
+          <div className="max-h-[92vh] w-full max-w-[210mm] overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl">
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-sm font-bold text-stone-900">A4 Estimate Preview</h3>
-              <button type="button" onClick={() => setPreviewOpen(false)} className="rounded p-1 hover:bg-stone-100"><X className="h-5 w-5" /></button>
+              <h3 className="text-sm font-bold text-stone-900">A4 Portrait Estimate Preview (210 mm × 297 mm)</h3>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-1 rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white">
+                  <Printer className="h-3.5 w-3.5" /> Print A4
+                </button>
+                <button type="button" onClick={() => setPreviewOpen(false)} className="rounded p-1 hover:bg-stone-100"><X className="h-5 w-5" /></button>
+              </div>
             </div>
             <EstimatePrint bill={currentBillSnapshot} />
           </div>
