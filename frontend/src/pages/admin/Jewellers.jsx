@@ -50,9 +50,6 @@ export default function Jewellers() {
     source: '',
   });
   const [showAddReceipt, setShowAddReceipt] = useState(false);
-  const [showEditOpening, setShowEditOpening] = useState(false);
-  const [openingEditForm, setOpeningEditForm] = useState({ newOpeningFine: '', reason: '' });
-  const [savingOpening, setSavingOpening] = useState(false);
   const [receiptForm, setReceiptForm] = useState({
     selectionType: 'Fine',
     fineWeight: '',
@@ -87,41 +84,9 @@ export default function Jewellers() {
     setLedgerSuccess('');
     setLedgerError('');
     setShowAddReceipt(false);
-    setShowEditOpening(false);
-    setOpeningEditForm({
-      newOpeningFine: String(Number(j.openingFineBalance || 0).toFixed(3)),
-      reason: '',
-    });
     const emptyFilters = { startDate: '', endDate: '', selectionType: '', source: '' };
     setLedgerFilters(emptyFilters);
     loadLedger(j._id, emptyFilters);
-  };
-
-  const handleSaveOpeningFine = async (e) => {
-    e.preventDefault();
-    if (!ledgerJeweller) return;
-    setSavingOpening(true);
-    setLedgerError('');
-    setLedgerSuccess('');
-    try {
-      const res = await api.patch(`/jewellers/${ledgerJeweller._id}/opening-fine`, {
-        newOpeningFine: Number(openingEditForm.newOpeningFine),
-        reason: openingEditForm.reason.trim(),
-      });
-      const updatedOpening = res.data.data?.newOpening ?? Number(openingEditForm.newOpeningFine);
-      setLedgerJeweller((prev) => ({ ...prev, openingFineBalance: updatedOpening }));
-      setLedgerSuccess(
-        `Opening fine updated to ${Number(updatedOpening).toFixed(3)} gm and recorded in history.`
-      );
-      setShowEditOpening(false);
-      setOpeningEditForm({ newOpeningFine: String(Number(updatedOpening).toFixed(3)), reason: '' });
-      await loadLedger(ledgerJeweller._id, ledgerFilters);
-      await loadJewellers();
-    } catch (err) {
-      setLedgerError(err?.response?.data?.message || 'Failed to adjust opening fine.');
-    } finally {
-      setSavingOpening(false);
-    }
   };
 
   const computedReceiptRateCutWt = (() => {
@@ -451,42 +416,30 @@ export default function Jewellers() {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
-              <div>
-                <p className="text-xs font-semibold uppercase text-amber-800">Current Outstanding Fine Balance</p>
-                <p className="text-2xl font-bold text-amber-900">{ledgerBalance.toFixed(3)} gm</p>
+              <div className="flex flex-wrap gap-6">
+                <div>
+                  <p className="text-xs font-semibold uppercase text-stone-600">Opening Fine (Locked)</p>
+                  <p className="text-xl font-bold text-stone-800">
+                    {Number(ledgerJeweller.openingFineBalance || 0).toFixed(3)} gm
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs font-semibold uppercase text-amber-800">Current Outstanding Fine Balance</p>
+                  <p className="text-2xl font-bold text-amber-900">{ledgerBalance.toFixed(3)} gm</p>
+                </div>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowEditOpening((prev) => !prev);
-                    setShowAddReceipt(false);
-                    setOpeningEditForm({
-                      newOpeningFine: String(Number(ledgerJeweller.openingFineBalance || 0).toFixed(3)),
-                      reason: '',
-                    });
-                    setLedgerError('');
-                    setLedgerSuccess('');
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400 bg-white px-3 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-50"
-                >
-                  <Edit3 className="h-3.5 w-3.5" />
-                  {showEditOpening ? 'Close Edit' : 'Edit Opening Fine'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowAddReceipt((prev) => !prev);
-                    setShowEditOpening(false);
-                    setLedgerError('');
-                    setLedgerSuccess('');
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-amber-700 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-800"
-                >
-                  <Plus className="h-4 w-4" />
-                  {showAddReceipt ? 'Close Form' : 'Add Fine / Rate Cut'}
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAddReceipt((prev) => !prev);
+                  setLedgerError('');
+                  setLedgerSuccess('');
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-700 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-800"
+              >
+                <Plus className="h-4 w-4" />
+                {showAddReceipt ? 'Close Form' : 'Add Fine / Rate Cut'}
+              </button>
             </div>
 
             {ledgerError && (
@@ -500,55 +453,6 @@ export default function Jewellers() {
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>{ledgerSuccess}</span>
               </div>
-            )}
-
-            {showEditOpening && (
-              <form onSubmit={handleSaveOpeningFine} className="space-y-3 rounded-xl border border-amber-300 bg-amber-50/40 p-4 text-xs">
-                <div className="font-bold text-stone-900">
-                  Edit Opening Fine (Previous: {Number(ledgerJeweller.openingFineBalance || 0).toFixed(3)} gm)
-                </div>
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <div>
-                    <label className="mb-1 block font-medium text-stone-700">New Opening Fine (g) *</label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.001"
-                      required
-                      value={openingEditForm.newOpeningFine}
-                      onChange={(e) => setOpeningEditForm({ ...openingEditForm, newOpeningFine: e.target.value })}
-                      className="w-full rounded border border-amber-400 bg-white px-2.5 py-1.5 text-sm font-semibold"
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label className="mb-1 block font-medium text-stone-700">Reason for Correction *</label>
-                    <input
-                      type="text"
-                      required
-                      value={openingEditForm.reason}
-                      onChange={(e) => setOpeningEditForm({ ...openingEditForm, reason: e.target.value })}
-                      placeholder="e.g. Corrected per old account ledger"
-                      className="w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
-                    />
-                  </div>
-                </div>
-                <div className="flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowEditOpening(false)}
-                    className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 font-medium text-stone-700"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={savingOpening}
-                    className="rounded-lg bg-amber-700 px-4 py-1.5 font-semibold text-white hover:bg-amber-800 disabled:opacity-50"
-                  >
-                    {savingOpening ? 'Saving...' : 'Save Adjustment'}
-                  </button>
-                </div>
-              </form>
             )}
 
             {showAddReceipt && (
@@ -740,7 +644,7 @@ export default function Jewellers() {
                         <td className="px-3 py-2">
                           {t.entryType === 'OPENING'
                             ? 'Opening Balance'
-                            : t.entryType === 'OPENING_ADJUSTMENT'
+                            : t.entryType === 'OPENING_ADJUSTMENT' || t.entryType === 'OPENING_BALANCE_ADJUSTMENT'
                               ? 'Opening Adjustment'
                               : t.entryType === 'BILL_FINE'
                                 ? 'Bill Fine'

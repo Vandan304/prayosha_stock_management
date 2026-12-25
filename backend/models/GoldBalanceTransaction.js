@@ -39,7 +39,7 @@ const goldBalanceTransactionSchema = new mongoose.Schema(
     },
     entryType: {
       type: String,
-      enum: ['BILL_FINE', 'RECEIPT', 'OPENING', 'OPENING_ADJUSTMENT'],
+      enum: ['BILL_FINE', 'RECEIPT', 'OPENING', 'OPENING_ADJUSTMENT', 'OPENING_BALANCE_ADJUSTMENT'],
       required: true,
       index: true,
     },
@@ -57,6 +57,9 @@ const goldBalanceTransactionSchema = new mongoose.Schema(
     totalReceivedFine: { type: Number, default: 0, min: 0 },
     balanceBefore: { type: Number, required: true },
     balanceAfter: { type: Number, required: true },
+    previousOpeningFine: { type: Number, default: null },
+    newOpeningFine: { type: Number, default: null },
+    adjustmentAmount: { type: Number, default: null },
     referenceNote: { type: String, trim: true, default: '', maxlength: 500 },
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,

@@ -4,7 +4,6 @@ import { authorizeAdmin, protect } from '../middleware/authMiddleware.js';
 import Jeweller from '../models/Jeweller.js';
 import GoldBalanceTransaction from '../models/GoldBalanceTransaction.js';
 import {
-  adjustOpeningFine,
   createIndependentTransaction,
   getJewellerLedger,
   getJewellerOutstandingBalance,
@@ -211,6 +210,16 @@ router.put('/:id', async (req, res, next) => {
       notes,
     } = req.body || {};
 
+    if (
+      req.body?.openingFineBalance !== undefined ||
+      req.body?.openingFine !== undefined
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Opening Fine is permanently locked and cannot be modified after jeweller creation.',
+      });
+    }
+
     if (jewellerName !== undefined) jeweller.jewellerName = String(jewellerName).trim();
     if (ownerName !== undefined) jeweller.ownerName = String(ownerName).trim();
     if (mobile !== undefined) jeweller.mobile = String(mobile).trim();
@@ -302,24 +311,6 @@ router.get('/:id/transactions', async (req, res, next) => {
     });
     return res.status(200).json({
       success: true,
-      data: result,
-    });
-  } catch (error) {
-    return next(error);
-  }
-});
-
-// Gold Balance: audited adjustment to historical Opening Fine
-router.patch('/:id/opening-fine', async (req, res, next) => {
-  try {
-    const result = await adjustOpeningFine(
-      req.params.id,
-      req.body || {},
-      req.admin.id
-    );
-    return res.status(200).json({
-      success: true,
-      message: 'Opening fine adjusted and recorded in Gold Balance History.',
       data: result,
     });
   } catch (error) {

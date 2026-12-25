@@ -51,6 +51,7 @@ const jewellerSchema = new mongoose.Schema(
     openingFineBalance: {
       type: Number,
       default: 0,
+      immutable: true,
     },
     currentFineBalance: {
       type: Number,
