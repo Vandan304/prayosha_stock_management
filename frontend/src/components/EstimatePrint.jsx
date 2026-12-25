@@ -194,18 +194,6 @@ function EstimateCopy({ bill }) {
                           <span>Total Fine:</span>
                           <span>{goldTotalFine.toFixed(3)} gm</span>
                         </div>
-                        {Number(bill.previousCreditFine || 0) > 0 && (
-                          <div className="flex justify-between">
-                            <span>Previous Credit Fine:</span>
-                            <span className="font-semibold">{Number(bill.previousCreditFine).toFixed(3)} gm</span>
-                          </div>
-                        )}
-                        {Number(bill.creditFineUsed || 0) > 0 && (
-                          <div className="flex justify-between font-semibold">
-                            <span>Credit Fine Used:</span>
-                            <span>-{Number(bill.creditFineUsed).toFixed(3)} gm</span>
-                          </div>
-                        )}
                         <div className="flex justify-between">
                           <span>Received Fine:</span>
                           <span className="font-semibold">{receivedFine.toFixed(3)} gm</span>

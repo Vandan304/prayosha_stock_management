@@ -328,8 +328,15 @@ export default function CreateBill() {
 
   const goldBalanceCalc = useMemo(() => {
     const currentFine = round3(totals.totalFineWeight);
-    const prevFine = round3(lastFine);
-    const goldTotalFine = round3(currentFine + prevFine);
+    const prevCredit = round3(Math.max(0, availableCreditFine));
+    const effectiveLastFine =
+      lastFine === 0 && prevCredit > 0 ? round3(-prevCredit) : round3(lastFine);
+    const creditFineUsed =
+      lastFine === 0 && prevCredit > 0
+        ? round3(Math.min(currentFine, prevCredit))
+        : round3(Math.min(round3(currentFine + Math.max(0, lastFine)), prevCredit));
+    const goldTotalFine = round3(Math.max(0, currentFine + effectiveLastFine));
+    const fineAfterCredit = goldTotalFine;
     const activeFineWeight =
       settlementType === 'Fine' || settlementType === 'Both'
         ? Math.max(0, Number(fineWeightInput) || 0)
@@ -339,14 +346,11 @@ export default function CreateBill() {
         ? computedRateCutWeight
         : 0;
     const receivedFine = round3(activeFineWeight + activeRateCutWeight);
-    const prevCredit = round3(Math.max(0, availableCreditFine));
-    const creditFineUsed = round3(Math.min(goldTotalFine, prevCredit));
-    const fineAfterCredit = round3(Math.max(0, goldTotalFine - creditFineUsed));
     const remainingFine = round3(Math.max(0, fineAfterCredit - receivedFine));
     const creditFine = round3(Math.max(0, receivedFine - fineAfterCredit));
     return {
       currentFine,
-      lastFine: prevFine,
+      lastFine: effectiveLastFine,
       goldTotalFine,
       previousCreditFine: prevCredit,
       creditFineUsed,
@@ -996,18 +1000,6 @@ export default function CreateBill() {
               <span>Total Fine</span>
               <span>{goldBalanceCalc.goldTotalFine.toFixed(3)} gm</span>
             </div>
-            {goldBalanceCalc.previousCreditFine > 0 && (
-              <div className="flex justify-between text-emerald-800">
-                <span>Previous Credit Fine</span>
-                <span className="font-semibold">{goldBalanceCalc.previousCreditFine.toFixed(3)} gm</span>
-              </div>
-            )}
-            {goldBalanceCalc.creditFineUsed > 0 && (
-              <div className="flex justify-between text-emerald-800 font-semibold">
-                <span>Credit Fine Used</span>
-                <span>-{goldBalanceCalc.creditFineUsed.toFixed(3)} gm</span>
-              </div>
-            )}
             <div className="flex justify-between text-emerald-800">
               <span>Received Fine</span>
               <span className="font-semibold">{goldBalanceCalc.receivedFine.toFixed(3)} gm</span>

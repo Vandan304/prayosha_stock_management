@@ -344,11 +344,18 @@ router.post('/', async (req, res, next) => {
       { requireSelection: isFinalizing }
     );
 
-    const lastFine = await getJewellerOutstandingBalance(jeweller._id);
-    const goldTotalFine = round3(calculated.totalFineWeight + lastFine);
+    const rawOutstanding = await getJewellerOutstandingBalance(jeweller._id);
     const previousCreditFine = round3(Math.max(0, jeweller.creditFineBalance || 0));
-    const creditFineUsed = round3(Math.min(goldTotalFine, previousCreditFine));
-    const fineAfterCredit = round3(Math.max(0, goldTotalFine - creditFineUsed));
+    const lastFine =
+      rawOutstanding === 0 && previousCreditFine > 0
+        ? round3(-previousCreditFine)
+        : rawOutstanding;
+    const creditFineUsed =
+      rawOutstanding === 0 && previousCreditFine > 0
+        ? round3(Math.min(calculated.totalFineWeight, previousCreditFine))
+        : round3(Math.min(round3(calculated.totalFineWeight + rawOutstanding), previousCreditFine));
+    const goldTotalFine = round3(Math.max(0, calculated.totalFineWeight + lastFine));
+    const fineAfterCredit = goldTotalFine;
     const remainingFine = round3(Math.max(0, fineAfterCredit - settlement.receivedFine));
     const creditFine = round3(Math.max(0, settlement.receivedFine - fineAfterCredit));
 

@@ -318,7 +318,7 @@ export const recordBillLedgerEntries = async ({
   if (settlement.receivedFine > 0 || cleanCreditUsed > 0) {
     const parts = [];
     if (cleanCreditUsed > 0) parts.push(`Credit Used: ${cleanCreditUsed.toFixed(3)} gm`);
-    if (computedCredit > 0) parts.push(`New Credit: +${computedCredit.toFixed(3)} gm`);
+    if (computedCredit > 0) parts.push(`Credit Fine: +${computedCredit.toFixed(3)} gm`);
     receiptTxn = await GoldBalanceTransaction.create({
       transactionId: makeTxnId('BRCT'),
       jeweller: jeweller._id,
