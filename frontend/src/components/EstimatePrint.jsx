@@ -28,6 +28,19 @@ function EstimateCopy({ bill }) {
   const totalFine18K = Number(bill.totalFine18K ?? bill.summary18K?.totalFineWeight ?? 0);
   const combinedTotalFine = Number(bill.totalFineWeight ?? totalFine22K + totalFine18K);
 
+  const settlementType = bill.settlementType || '';
+  const showFine = settlementType === 'Fine' || settlementType === 'Both';
+  const showRateCut = settlementType === 'Rate Cut' || settlementType === 'Both';
+  const lastFine = Number(bill.lastFine ?? 0);
+  const goldTotalFine = Number(bill.goldTotalFine ?? combinedTotalFine + lastFine);
+  const fineWeight = Number(bill.fineWeight ?? 0);
+  const rateCutWeight = Number(bill.rateCutWeight ?? 0);
+  const receivedFine = Number(
+    bill.receivedFine ??
+      (showFine ? fineWeight : 0) + (showRateCut ? rateCutWeight : 0)
+  );
+  const remainingFine = Number(bill.remainingFine ?? goldTotalFine - receivedFine);
+
   return (
     <>
       {pages.map((pageItems, pageIdx) => {
@@ -126,23 +139,88 @@ function EstimateCopy({ bill }) {
                     </tfoot>
                   </table>
 
-                  <div className="flex items-start justify-between border-b border-black px-2.5 py-2 text-[14px]">
-                    <div className="text-left text-[13px] font-semibold">
-                      {bill.dueDate && (
-                        <span>Due Date: {formatDDMMYYYY(bill.dueDate)}</span>
-                      )}
+                  {/* Two-Column GOLD BALANCE Section */}
+                  <div className="border-b border-black">
+                    <div className="border-b border-black bg-stone-100 px-2 py-0.5 text-center text-[11px] font-bold uppercase tracking-widest">
+                      GOLD BALANCE
                     </div>
-                    <div className="text-right space-y-0.5 leading-snug">
-                      <div><span className="font-semibold">Today&apos;s Rate:</span> ₹ {Number(bill.todaysRate || 0).toFixed(2)}</div>
-                      <div><span>Rate Cut Amt.:</span> ₹ {Number(bill.rateCutAmount || 0).toFixed(2)}</div>
-                      <div><span>Rate Cut Wt.:</span> {Number(bill.rateCutWeight || 0).toFixed(3)} g</div>
-                      <div><span className="font-semibold">Total Fine:</span> {combinedTotalFine.toFixed(3)} g</div>
-                      <div><span className="font-semibold">Remaining Wt.:</span> {(combinedTotalFine - Number(bill.rateCutWeight || 0)).toFixed(3)} g</div>
-                      <div className="pt-0.5 text-[15px] font-bold">TOTAL AMOUNT: ₹ {Number(bill.subTotal ?? bill.totalAmount ?? 0).toFixed(2)}</div>
+                    <div className="grid grid-cols-2 divide-x divide-black text-[10.5px] leading-snug">
+                      {/* LEFT: Fine / Rate Cut Details strictly matching selection */}
+                      <div className="p-1.5 space-y-0.5">
+                        <div className="font-bold uppercase text-[9.5px] border-b border-stone-300 pb-0.5 mb-0.5">
+                          Fine / Rate Cut Details
+                        </div>
+                        {showFine && (
+                          <div className="flex justify-between">
+                            <span>Fine Weight:</span>
+                            <span className="font-semibold">{fineWeight.toFixed(3)} gm</span>
+                          </div>
+                        )}
+                        {showRateCut && (
+                          <>
+                            <div className="flex justify-between">
+                              <span>Today&apos;s Rate:</span>
+                              <span className="font-semibold">₹ {Number(bill.todaysRate || 0).toFixed(2)}</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span>Rate Cut Amount:</span>
+                              <span className="font-semibold">₹ {Number(bill.rateCutAmount || 0).toFixed(2)}</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span>Rate Cut Weight:</span>
+                              <span className="font-semibold">{rateCutWeight.toFixed(3)} gm</span>
+                            </div>
+                          </>
+                        )}
+                        {!showFine && !showRateCut && (
+                          <div className="text-[9.5px] italic text-stone-600">—</div>
+                        )}
+                      </div>
+
+                      {/* RIGHT: Gold Balance */}
+                      <div className="p-1.5 space-y-0.5">
+                        <div className="font-bold uppercase text-[9.5px] border-b border-stone-300 pb-0.5 mb-0.5">
+                          Gold Balance
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Fine:</span>
+                          <span className="font-semibold">{combinedTotalFine.toFixed(3)} gm</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Last Fine:</span>
+                          <span className="font-semibold">{lastFine.toFixed(3)} gm</span>
+                        </div>
+                        <div className="flex justify-between border-t border-black pt-0.5 font-bold">
+                          <span>Total Fine:</span>
+                          <span>{goldTotalFine.toFixed(3)} gm</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Received Fine:</span>
+                          <span className="font-semibold">{receivedFine.toFixed(3)} gm</span>
+                        </div>
+                        <div className="flex justify-between border-t border-black pt-0.5 font-bold">
+                          <span>Remaining Fine:</span>
+                          <span>{remainingFine.toFixed(3)} gm</span>
+                        </div>
+                      </div>
                     </div>
                   </div>
 
-                  <div className="px-2.5 pt-7 pb-2 text-[13px]">
+                  {/* Total Amount + Highlighted Due Date (bottom-left above signatures) */}
+                  <div className="flex items-end justify-between border-b border-black px-2 py-1.5 text-[11px]">
+                    <div>
+                      {bill.dueDate && (
+                        <div className="inline-block border-[1.5px] border-black bg-stone-100 px-2 py-0.5 text-[10.5px] font-bold">
+                          DUE DATE: {formatDDMMYYYY(bill.dueDate)}
+                        </div>
+                      )}
+                    </div>
+                    <div className="text-right text-[12px] font-bold">
+                      TOTAL AMOUNT: ₹ {Number(bill.subTotal ?? bill.totalAmount ?? 0).toFixed(2)}
+                    </div>
+                  </div>
+
+                  <div className="px-2 pt-5 pb-1.5 text-[10px]">
                     <div className="flex justify-between items-end">
                       <span className="border-t border-black pt-0.5 pr-4">Receiver Signature</span>
                       <span className="border-t border-black pt-0.5 pl-4">Authorised Signature</span>
@@ -162,13 +240,35 @@ export default function EstimatePrint({ bill }) {
   if (!bill) return null;
 
   return (
-    <div className="estimate-print-sheet mx-auto w-full max-w-[190mm] bg-white text-black font-sans">
+    <div className="estimate-print-sheet mx-auto w-full bg-white text-black font-sans">
       <style>{`
         .estimate-print-sheet,
         .estimate-print-sheet * {
           background-color: #ffffff;
           color: #000000;
           box-shadow: none;
+        }
+        .estimate-dual-row {
+          display: flex;
+          flex-direction: row;
+          align-items: stretch;
+          justify-content: center;
+          width: 100%;
+          gap: 0;
+        }
+        .estimate-dual-col {
+          width: 49%;
+          box-sizing: border-box;
+        }
+        .estimate-cut-line {
+          width: 2%;
+          display: flex;
+          justify-content: center;
+        }
+        .estimate-cut-line::after {
+          content: '';
+          border-left: 1px dashed #666666;
+          height: 100%;
         }
         .estimate-print-sheet table {
           width: 100%;
@@ -187,19 +287,24 @@ export default function EstimatePrint({ bill }) {
           box-sizing: border-box;
           background: #ffffff;
           color: #000000;
+          font-size: 10px;
+        }
+        .estimate-copy th,
+        .estimate-copy td {
+          font-size: 9.5px;
         }
         .estimate-page-break {
-          height: 16px;
+          height: 12px;
         }
         @media print {
           @page {
-            size: A4 portrait;
-            margin: 0;
+            size: A4 landscape;
+            margin: 6mm;
           }
           html, body {
             background: #ffffff !important;
             color: #000000 !important;
-            width: 210mm !important;
+            width: 297mm !important;
             height: auto !important;
             margin: 0 !important;
             padding: 0 !important;
@@ -215,12 +320,18 @@ export default function EstimatePrint({ bill }) {
             position: absolute !important;
             left: 0 !important;
             top: 0 !important;
-            width: 210mm !important;
+            width: 285mm !important;
             margin: 0 !important;
-            padding: 10mm !important;
+            padding: 0 !important;
             box-sizing: border-box !important;
             background: #ffffff !important;
             z-index: 99999 !important;
+          }
+          .estimate-dual-col {
+            width: 140mm !important;
+          }
+          .estimate-cut-line {
+            width: 5mm !important;
           }
           .estimate-copy {
             width: 100% !important;
@@ -236,14 +347,16 @@ export default function EstimatePrint({ bill }) {
         }
       `}</style>
 
-      {/* PAGE 1 – FIRST COMPLETE BILL COPY */}
-      <EstimateCopy bill={bill} />
-
-      {/* PAGE BREAK */}
-      <div className="estimate-page-break" />
-
-      {/* PAGE 2 – SECOND IDENTICAL COMPLETE BILL COPY */}
-      <EstimateCopy bill={bill} />
+      {/* A4 LANDSCAPE: Two identical portrait bills side by side with dashed cutting line */}
+      <div className="estimate-dual-row">
+        <div className="estimate-dual-col">
+          <EstimateCopy bill={bill} />
+        </div>
+        <div className="estimate-cut-line" />
+        <div className="estimate-dual-col">
+          <EstimateCopy bill={bill} />
+        </div>
+      </div>
     </div>
   );
 }

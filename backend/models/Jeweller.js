@@ -48,6 +48,14 @@ const jewellerSchema = new mongoose.Schema(
       default: 'Active',
       index: true,
     },
+    openingFineBalance: {
+      type: Number,
+      default: 0,
+    },
+    currentFineBalance: {
+      type: Number,
+      default: 0,
+    },
     notes: {
       type: String,
       trim: true,

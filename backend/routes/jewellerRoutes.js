@@ -2,6 +2,11 @@ import { Router } from 'express';
 import mongoose from 'mongoose';
 import { authorizeAdmin, protect } from '../middleware/authMiddleware.js';
 import Jeweller from '../models/Jeweller.js';
+import {
+  createIndependentTransaction,
+  getJewellerLedger,
+  getJewellerOutstandingBalance,
+} from '../services/goldBalanceService.js';
 
 const router = Router();
 router.use(protect, authorizeAdmin);
@@ -225,6 +230,55 @@ router.patch('/:id/status', async (req, res, next) => {
       success: true,
       message: `Jeweller marked as ${status}.`,
       data: jeweller,
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+// Gold Balance: current authoritative outstanding fine balance
+router.get('/:id/gold-balance', async (req, res, next) => {
+  try {
+    const outstandingBalance = await getJewellerOutstandingBalance(req.params.id);
+    return res.status(200).json({
+      success: true,
+      data: { outstandingBalance },
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+// Gold Balance: complete chronological transaction ledger (newest first for UI)
+router.get('/:id/transactions', async (req, res, next) => {
+  try {
+    const result = await getJewellerLedger(req.params.id, {
+      startDate: req.query.startDate,
+      endDate: req.query.endDate,
+      selectionType: req.query.selectionType,
+      source: req.query.source,
+    });
+    return res.status(200).json({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+// Gold Balance: create standalone Fine / Rate Cut / Both receipt
+router.post('/:id/transactions', async (req, res, next) => {
+  try {
+    const result = await createIndependentTransaction(
+      req.params.id,
+      req.body || {},
+      req.admin.id
+    );
+    return res.status(201).json({
+      success: true,
+      message: 'Gold balance transaction recorded successfully.',
+      data: result,
     });
   } catch (error) {
     return next(error);

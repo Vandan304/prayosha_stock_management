@@ -5,6 +5,11 @@ import Bill from '../models/Bill.js';
 import Counter from '../models/Counter.js';
 import Item from '../models/Item.js';
 import Jeweller from '../models/Jeweller.js';
+import {
+  getJewellerOutstandingBalance,
+  recordBillLedgerEntries,
+  validateAndComputeSettlement,
+} from '../services/goldBalanceService.js';
 
 const router = Router();
 router.use(protect, authorizeAdmin);
@@ -321,6 +326,36 @@ router.post('/', async (req, res, next) => {
       });
     }
 
+    if (isFinalizing && (!payload.dueDate || !/^\d{4}-\d{2}-\d{2}$/.test(String(payload.dueDate)))) {
+      return res.status(400).json({
+        success: false,
+        message: 'Due Date is required before finalizing the bill.',
+      });
+    }
+
+    // Validate Fine / Rate Cut / Both selection and recalculate Rate Cut Weight on backend
+    const settlement = validateAndComputeSettlement(
+      {
+        settlementType: payload.settlementType || payload.selectionType,
+        fineWeight: payload.fineWeight,
+        todaysRate: payload.todaysRate ?? payload.rate,
+        rateCutAmount: payload.rateCutAmount,
+      },
+      { requireSelection: isFinalizing }
+    );
+
+    const lastFine = await getJewellerOutstandingBalance(jeweller._id);
+    const goldTotalFine = round3(calculated.totalFineWeight + lastFine);
+
+    if (isFinalizing && settlement.receivedFine > goldTotalFine) {
+      return res.status(400).json({
+        success: false,
+        message: `Received Fine (${settlement.receivedFine.toFixed(3)} gm) exceeds Total Fine (${goldTotalFine.toFixed(3)} gm). Cannot create a negative balance.`,
+      });
+    }
+
+    const remainingFine = round3(Math.max(0, goldTotalFine - settlement.receivedFine));
+
     // Check that no item is already Sold before finalizing
     if (isFinalizing) {
       const itemIds = calculated.items.map((it) => it.item);
@@ -364,15 +399,6 @@ router.post('/', async (req, res, next) => {
       payload.billTime ||
       now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
 
-    const todaysRateNum = Number(payload.todaysRate ?? payload.rate ?? 0);
-    const safeTodaysRate = Number.isFinite(todaysRateNum) && todaysRateNum > 0 ? round2(todaysRateNum) : 0;
-    const rateCutAmountNum = Number(payload.rateCutAmount ?? 0);
-    const safeRateCutAmount = Number.isFinite(rateCutAmountNum) && rateCutAmountNum >= 0 ? round2(rateCutAmountNum) : 0;
-    const calculatedRateCutWeight =
-      safeTodaysRate > 0 && safeRateCutAmount > 0
-        ? round3((safeRateCutAmount * 10) / safeTodaysRate)
-        : 0;
-
     const bill = await Bill.create({
       billNumber,
       billDate,
@@ -386,10 +412,16 @@ router.post('/', async (req, res, next) => {
         city: jeweller.city,
       },
       ...calculated,
-      todaysRate: safeTodaysRate,
+      settlementType: settlement.selectionType,
+      fineWeight: settlement.fineWeight,
+      lastFine,
+      goldTotalFine,
+      receivedFine: settlement.receivedFine,
+      remainingFine,
+      todaysRate: settlement.todaysRate,
       rate: round2(payload.rate),
-      rateCutWeight: calculatedRateCutWeight,
-      rateCutAmount: safeRateCutAmount,
+      rateCutWeight: settlement.rateCutWeight,
+      rateCutAmount: settlement.rateCutAmount,
       fineKasar: round3(payload.fineKasar),
       lessKasar: round2(payload.lessKasar),
       hmRoOtherFine: round3(payload.hmRoOtherFine),
@@ -398,10 +430,21 @@ router.post('/', async (req, res, next) => {
       amountBalance: String(payload.amountBalance || '').trim(),
       remarks: String(payload.remarks || '').trim(),
       salesman: String(payload.salesman || '').trim(),
-      status: payload.status === 'Finalized' ? 'Finalized' : 'Draft',
+      status: isFinalizing ? 'Finalized' : 'Draft',
       createdBy: req.admin.id,
       updatedBy: req.admin.id,
     });
+
+    if (isFinalizing) {
+      await recordBillLedgerEntries({
+        bill,
+        jeweller,
+        lastFine,
+        currentBillFine: calculated.totalFineWeight,
+        settlement,
+        adminId: req.admin.id,
+      });
+    }
 
     return res.status(201).json({
       success: true,

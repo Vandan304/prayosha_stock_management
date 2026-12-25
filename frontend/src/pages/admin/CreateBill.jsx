@@ -57,6 +57,9 @@ export default function CreateBill() {
     new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })
   );
   const [dueDate, setDueDate] = useState('');
+  const [lastFine, setLastFine] = useState(0);
+  const [settlementType, setSettlementType] = useState('');
+  const [fineWeightInput, setFineWeightInput] = useState('');
 
   const [items, setItems] = useState([]);
   const [expandedGroups, setExpandedGroups] = useState(() => new Set());
@@ -93,10 +96,12 @@ export default function CreateBill() {
     Promise.all([
       api.get(`/jewellers/${jewellerId}`),
       api.get('/bills/next-number').catch(() => ({ data: { data: { billNumber: '00001' } } })),
+      api.get(`/jewellers/${jewellerId}/gold-balance`).catch(() => ({ data: { data: { outstandingBalance: 0 } } })),
     ])
-      .then(([jRes, nRes]) => {
+      .then(([jRes, nRes, gbRes]) => {
         setJeweller(jRes.data.data);
         setBillNumber(nRes.data.data?.billNumber || '00001');
+        setLastFine(round3(gbRes.data.data?.outstandingBalance || 0));
       })
       .catch((err) => {
         setScanError(err?.response?.data?.message || 'Failed to load jeweller details.');
@@ -318,6 +323,33 @@ export default function CreateBill() {
     };
   }, [items, summary.rateCutAmount, summary.lessKasar]);
 
+  const goldBalanceCalc = useMemo(() => {
+    const currentFine = round3(totals.totalFineWeight);
+    const prevFine = round3(lastFine);
+    const goldTotalFine = round3(currentFine + prevFine);
+    const activeFineWeight =
+      settlementType === 'Fine' || settlementType === 'Both'
+        ? Math.max(0, Number(fineWeightInput) || 0)
+        : 0;
+    const activeRateCutWeight =
+      settlementType === 'Rate Cut' || settlementType === 'Both'
+        ? computedRateCutWeight
+        : 0;
+    const receivedFine = round3(activeFineWeight + activeRateCutWeight);
+    const remainingFine = round3(goldTotalFine - receivedFine);
+    const exceedsTotal = receivedFine > goldTotalFine;
+    return {
+      currentFine,
+      lastFine: prevFine,
+      goldTotalFine,
+      activeFineWeight: round3(activeFineWeight),
+      activeRateCutWeight: round3(activeRateCutWeight),
+      receivedFine,
+      remainingFine,
+      exceedsTotal,
+    };
+  }, [totals.totalFineWeight, lastFine, settlementType, fineWeightInput, computedRateCutWeight]);
+
   const currentBillSnapshot = useMemo(
     () => ({
       billNumber,
@@ -334,10 +366,22 @@ export default function CreateBill() {
         : {},
       items,
       ...totals,
-      todaysRate: Number(summary.todaysRate) || 0,
+      settlementType,
+      fineWeight: goldBalanceCalc.activeFineWeight,
+      lastFine: goldBalanceCalc.lastFine,
+      goldTotalFine: goldBalanceCalc.goldTotalFine,
+      receivedFine: goldBalanceCalc.receivedFine,
+      remainingFine: goldBalanceCalc.remainingFine,
+      todaysRate:
+        settlementType === 'Rate Cut' || settlementType === 'Both'
+          ? Number(summary.todaysRate) || 0
+          : 0,
       rate: Number(summary.rate) || 0,
-      rateCutWeight: computedRateCutWeight,
-      rateCutAmount: Number(summary.rateCutAmount) || 0,
+      rateCutWeight: goldBalanceCalc.activeRateCutWeight,
+      rateCutAmount:
+        settlementType === 'Rate Cut' || settlementType === 'Both'
+          ? Number(summary.rateCutAmount) || 0
+          : 0,
       fineKasar: Number(summary.fineKasar) || 0,
       lessKasar: Number(summary.lessKasar) || 0,
       hmRoOtherFine: Number(summary.hmRoOtherFine) || 0,
@@ -346,29 +390,63 @@ export default function CreateBill() {
       remarks: summary.remarks,
       salesman: summary.salesman,
     }),
-    [billNumber, billDate, billTime, dueDate, jeweller, items, totals, summary, computedRateCutWeight]
+    [billNumber, billDate, billTime, dueDate, jeweller, items, totals, summary, settlementType, goldBalanceCalc]
   );
 
   const handleSave = async (targetStatus = 'Draft') => {
     setScanError('');
     setScanSuccess('');
-    if (targetStatus === 'Finalized' && items.length === 0) {
-      setScanError('Please scan at least one jewellery item before finalizing.');
-      return;
+    if (targetStatus === 'Finalized') {
+      if (items.length === 0) {
+        setScanError('Please scan at least one jewellery item before finalizing.');
+        return;
+      }
+      if (!dueDate) {
+        setScanError('Due Date is required before finalizing the bill.');
+        return;
+      }
+      if (!settlementType) {
+        setScanError('Please select Fine / Rate Cut Type (Fine, Rate Cut, or Both).');
+        return;
+      }
+      if ((settlementType === 'Fine' || settlementType === 'Both') && fineWeightInput === '') {
+        setScanError('Fine Weight is required.');
+        return;
+      }
+      if (settlementType === 'Rate Cut' || settlementType === 'Both') {
+        if (!summary.todaysRate || Number(summary.todaysRate) <= 0) {
+          setScanError("Today's Rate must be greater than zero.");
+          return;
+        }
+        if (summary.rateCutAmount === '') {
+          setScanError('Rate Cut Amount is required.');
+          return;
+        }
+      }
+      if (goldBalanceCalc.exceedsTotal) {
+        setScanError(
+          `Received Fine (${goldBalanceCalc.receivedFine.toFixed(3)} gm) exceeds Total Fine (${goldBalanceCalc.goldTotalFine.toFixed(3)} gm). Cannot create a negative balance.`
+        );
+        return;
+      }
     }
 
     setSaving(true);
     try {
+      const sendFine = settlementType === 'Fine' || settlementType === 'Both';
+      const sendRateCut = settlementType === 'Rate Cut' || settlementType === 'Both';
       const res = await api.post('/bills', {
         jeweller: jeweller._id,
         billDate,
         billTime,
         dueDate,
         items: items.map((it) => ({ ...it, wst: Number(it.wst) || 0 })),
-        todaysRate: Number(summary.todaysRate) || 0,
+        settlementType,
+        fineWeight: sendFine ? Number(fineWeightInput) || 0 : 0,
+        todaysRate: sendRateCut ? Number(summary.todaysRate) || 0 : 0,
         rate: Number(summary.rate) || 0,
-        rateCutWeight: computedRateCutWeight,
-        rateCutAmount: Number(summary.rateCutAmount) || 0,
+        rateCutWeight: sendRateCut ? computedRateCutWeight : 0,
+        rateCutAmount: sendRateCut ? Number(summary.rateCutAmount) || 0 : 0,
         fineKasar: Number(summary.fineKasar) || 0,
         lessKasar: Number(summary.lessKasar) || 0,
         hmRoOtherFine: Number(summary.hmRoOtherFine) || 0,
@@ -380,6 +458,9 @@ export default function CreateBill() {
         status: targetStatus,
       });
       setBillNumber(res.data.data.billNumber);
+      if (targetStatus === 'Finalized') {
+        setLastFine(round3(res.data.data.remainingFine || 0));
+      }
       setScanSuccess(`Bill ${res.data.data.billNumber} saved as ${targetStatus}.`);
     } catch (err) {
       setScanError(err?.response?.data?.message || 'Failed to save bill.');
@@ -439,8 +520,14 @@ export default function CreateBill() {
               <p className="font-medium text-stone-800">{billDate.split('-').reverse().join('-')} · {billTime}</p>
             </div>
             <div className="col-span-2">
-              <label className="mb-1 block text-xs text-stone-500">Due Date</label>
-              <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className="w-full rounded-lg border border-stone-300 px-3 py-1.5 text-sm" />
+              <label className="mb-1 block text-xs font-semibold text-stone-700">Due Date *</label>
+              <input
+                type="date"
+                required
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+                className="w-full rounded-lg border border-amber-400 px-3 py-1.5 text-sm font-medium focus:outline-none"
+              />
             </div>
           </div>
         </div>
@@ -652,49 +739,138 @@ export default function CreateBill() {
         </div>
       </div>
 
-      {/* Additional Fields: Today's Rate & Auto Rate Cut Weight */}
-      <div className="rounded-xl border border-stone-200 bg-white p-4 text-xs print:hidden">
-        <h2 className="mb-2 text-sm font-bold text-stone-900">Today&apos;s Rate &amp; Rate Cut Calculation</h2>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div>
-            <label className="mb-1 block text-xs font-medium text-stone-700">Today&apos;s Rate (₹ per 10g)</label>
-            <input
-              type="number"
-              min="0"
-              step="0.01"
-              placeholder="e.g. 150000"
-              value={summary.todaysRate}
-              onChange={(e) => setSummary({ ...summary, todaysRate: e.target.value })}
-              className="w-full rounded border border-amber-400 px-2.5 py-1.5 text-sm font-semibold"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-stone-700">Rate Cut Amount (₹)</label>
-            <input
-              type="number"
-              min="0"
-              step="0.01"
-              placeholder="e.g. 15000"
-              value={summary.rateCutAmount}
-              onChange={(e) => setSummary({ ...summary, rateCutAmount: e.target.value })}
-              className="w-full rounded border border-stone-300 px-2.5 py-1.5 text-sm"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-stone-700">Rate Cut Weight (Auto, g)</label>
-            <input
-              type="text"
-              readOnly
-              value={computedRateCutWeight.toFixed(3)}
-              className="w-full rounded border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-sm font-bold text-amber-800"
-            />
+      {/* GOLD BALANCE: Compulsory Fine / Rate Cut / Both Selection */}
+      <div className="rounded-xl border border-stone-200 bg-white p-4 text-xs print:hidden space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 pb-2">
+          <h2 className="text-sm font-bold uppercase tracking-wide text-stone-900">
+            GOLD BALANCE — Select Fine / Rate Cut Type *
+          </h2>
+          <div className="flex flex-wrap gap-4">
+            {['Fine', 'Rate Cut', 'Both'].map((opt) => (
+              <label key={opt} className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-stone-800">
+                <input
+                  type="radio"
+                  name="settlementType"
+                  value={opt}
+                  checked={settlementType === opt}
+                  onChange={() => setSettlementType(opt)}
+                  className="h-4 w-4 accent-amber-700"
+                />
+                {opt}
+              </label>
+            ))}
           </div>
         </div>
-        {summary.rateCutAmount > 0 && (!summary.todaysRate || Number(summary.todaysRate) <= 0) && (
-          <p className="mt-2 text-xs text-red-600">
-            Please enter a valid Today&apos;s Rate greater than 0 to calculate Rate Cut Weight.
-          </p>
-        )}
+
+        <div className="grid gap-4 md:grid-cols-2">
+          {/* LEFT: Conditional Fine / Rate Cut Details */}
+          <div className="space-y-3 rounded-lg border border-stone-200 bg-stone-50 p-3">
+            <h3 className="text-xs font-bold uppercase text-stone-600">
+              Fine / Rate Cut Details
+            </h3>
+            {!settlementType && (
+              <p className="text-xs text-stone-400">
+                Select Fine, Rate Cut, or Both above to enter payment details.
+              </p>
+            )}
+            {(settlementType === 'Fine' || settlementType === 'Both') && (
+              <div>
+                <label className="mb-1 block text-xs font-medium text-stone-700">
+                  Fine Weight (grams) *
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.001"
+                  placeholder="0.000"
+                  value={fineWeightInput}
+                  onChange={(e) => setFineWeightInput(e.target.value)}
+                  className="w-full rounded border border-amber-400 bg-white px-2.5 py-1.5 text-sm font-semibold"
+                />
+              </div>
+            )}
+            {(settlementType === 'Rate Cut' || settlementType === 'Both') && (
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-stone-700">
+                    Today&apos;s Rate (₹/10g) *
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="e.g. 150000"
+                    value={summary.todaysRate}
+                    onChange={(e) => setSummary({ ...summary, todaysRate: e.target.value })}
+                    className="w-full rounded border border-amber-400 bg-white px-2.5 py-1.5 text-sm font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-stone-700">
+                    Rate Cut Amount (₹) *
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="e.g. 15000"
+                    value={summary.rateCutAmount}
+                    onChange={(e) => setSummary({ ...summary, rateCutAmount: e.target.value })}
+                    className="w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-stone-700">
+                    Rate Cut Wt (Auto, g)
+                  </label>
+                  <input
+                    type="text"
+                    readOnly
+                    value={computedRateCutWeight.toFixed(3)}
+                    className="w-full rounded border border-stone-200 bg-stone-100 px-2.5 py-1.5 text-sm font-bold text-amber-800"
+                  />
+                </div>
+              </div>
+            )}
+            {(settlementType === 'Rate Cut' || settlementType === 'Both') &&
+              Number(summary.rateCutAmount) > 0 &&
+              (!summary.todaysRate || Number(summary.todaysRate) <= 0) && (
+                <p className="text-xs text-red-600">
+                  Please enter a valid Today&apos;s Rate greater than 0 to calculate Rate Cut Weight.
+                </p>
+              )}
+          </div>
+
+          {/* RIGHT: Live Gold Balance Summary */}
+          <div className="space-y-1.5 rounded-lg border border-amber-200 bg-amber-50/40 p-3 text-xs">
+            <h3 className="text-xs font-bold uppercase text-amber-900">Gold Balance</h3>
+            <div className="flex justify-between">
+              <span>Fine (Current Bill)</span>
+              <span className="font-semibold">{goldBalanceCalc.currentFine.toFixed(3)} gm</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Last Fine (Previous Balance)</span>
+              <span className="font-semibold">{goldBalanceCalc.lastFine.toFixed(3)} gm</span>
+            </div>
+            <div className="flex justify-between border-t border-amber-200 pt-1 font-bold text-stone-900">
+              <span>Total Fine</span>
+              <span>{goldBalanceCalc.goldTotalFine.toFixed(3)} gm</span>
+            </div>
+            <div className="flex justify-between text-emerald-800">
+              <span>Received Fine</span>
+              <span className="font-semibold">{goldBalanceCalc.receivedFine.toFixed(3)} gm</span>
+            </div>
+            <div className="flex justify-between border-t border-amber-300 pt-1 text-sm font-bold text-amber-900">
+              <span>Remaining Fine</span>
+              <span>{goldBalanceCalc.remainingFine.toFixed(3)} gm</span>
+            </div>
+            {goldBalanceCalc.exceedsTotal && (
+              <p className="pt-1 text-xs font-semibold text-red-600">
+                Warning: Received Fine exceeds Total Fine. Negative balance is not allowed.
+              </p>
+            )}
+          </div>
+        </div>
       </div>
 
       {/* SECTION 6: Actions */}
