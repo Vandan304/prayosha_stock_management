@@ -256,6 +256,8 @@ export const recordBillLedgerEntries = async ({
   lastFine,
   currentBillFine,
   settlement,
+  remainingFine,
+  creditFine = 0,
   adminId,
 }) => {
   const afterBillFine = round3(lastFine + currentBillFine);
@@ -281,10 +283,16 @@ export const recordBillLedgerEntries = async ({
   });
 
   let receiptTxn = null;
-  let finalBalance = afterBillFine;
+  const computedRemaining =
+    remainingFine !== undefined
+      ? round3(Math.max(0, remainingFine))
+      : round3(Math.max(0, afterBillFine - settlement.receivedFine));
+  const computedCredit =
+    creditFine !== undefined
+      ? round3(Math.max(0, creditFine))
+      : round3(Math.max(0, settlement.receivedFine - afterBillFine));
 
   if (settlement.receivedFine > 0) {
-    finalBalance = round3(afterBillFine - settlement.receivedFine);
     receiptTxn = await GoldBalanceTransaction.create({
       transactionId: makeTxnId('BRCT'),
       jeweller: jeweller._id,
@@ -301,15 +309,21 @@ export const recordBillLedgerEntries = async ({
       rateCutWeight: settlement.rateCutWeight,
       totalReceivedFine: settlement.receivedFine,
       balanceBefore: afterBillFine,
-      balanceAfter: finalBalance,
-      referenceNote: `Receipt with Bill ${bill.billNumber}`,
+      balanceAfter: computedRemaining,
+      referenceNote:
+        computedCredit > 0
+          ? `Receipt with Bill ${bill.billNumber} (Credit Fine: +${computedCredit.toFixed(3)} gm)`
+          : `Receipt with Bill ${bill.billNumber}`,
       createdBy: adminId || null,
     });
   }
 
-  jeweller.currentFineBalance = finalBalance;
+  jeweller.currentFineBalance = computedRemaining;
+  if (computedCredit > 0) {
+    jeweller.creditFineBalance = round3((jeweller.creditFineBalance || 0) + computedCredit);
+  }
   jeweller.updatedBy = adminId || jeweller.updatedBy;
   await jeweller.save();
 
-  return { billFineTxn, receiptTxn, finalBalance };
+  return { billFineTxn, receiptTxn, finalBalance: computedRemaining, creditFine: computedCredit };
 };

@@ -57,6 +57,10 @@ const jewellerSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    creditFineBalance: {
+      type: Number,
+      default: 0,
+    },
     notes: {
       type: String,
       trim: true,

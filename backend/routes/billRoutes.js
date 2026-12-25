@@ -346,15 +346,8 @@ router.post('/', async (req, res, next) => {
 
     const lastFine = await getJewellerOutstandingBalance(jeweller._id);
     const goldTotalFine = round3(calculated.totalFineWeight + lastFine);
-
-    if (isFinalizing && settlement.receivedFine > goldTotalFine) {
-      return res.status(400).json({
-        success: false,
-        message: `Received Fine (${settlement.receivedFine.toFixed(3)} gm) exceeds Total Fine (${goldTotalFine.toFixed(3)} gm). Cannot create a negative balance.`,
-      });
-    }
-
     const remainingFine = round3(Math.max(0, goldTotalFine - settlement.receivedFine));
+    const creditFine = round3(Math.max(0, settlement.receivedFine - goldTotalFine));
 
     // Check that no item is already Sold before finalizing
     if (isFinalizing) {
@@ -418,6 +411,7 @@ router.post('/', async (req, res, next) => {
       goldTotalFine,
       receivedFine: settlement.receivedFine,
       remainingFine,
+      creditFine,
       todaysRate: settlement.todaysRate,
       rate: round2(payload.rate),
       rateCutWeight: settlement.rateCutWeight,
@@ -442,6 +436,8 @@ router.post('/', async (req, res, next) => {
         lastFine,
         currentBillFine: calculated.totalFineWeight,
         settlement,
+        remainingFine,
+        creditFine,
         adminId: req.admin.id,
       });
     }

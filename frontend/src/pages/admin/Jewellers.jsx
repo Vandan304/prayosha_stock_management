@@ -418,14 +418,14 @@ export default function Jewellers() {
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
               <div className="flex flex-wrap gap-6">
                 <div>
-                  <p className="text-xs font-semibold uppercase text-stone-600">Opening Fine (Locked)</p>
-                  <p className="text-xl font-bold text-stone-800">
-                    {Number(ledgerJeweller.openingFineBalance || 0).toFixed(3)} gm
-                  </p>
+                  <p className="text-xs font-semibold uppercase text-amber-800">Current Outstanding Fine</p>
+                  <p className="text-2xl font-bold text-amber-900">{ledgerBalance.toFixed(3)} gm</p>
                 </div>
                 <div>
-                  <p className="text-xs font-semibold uppercase text-amber-800">Current Outstanding Fine Balance</p>
-                  <p className="text-2xl font-bold text-amber-900">{ledgerBalance.toFixed(3)} gm</p>
+                  <p className="text-xs font-semibold uppercase text-emerald-800">Available Credit Fine</p>
+                  <p className="text-2xl font-bold text-emerald-700">
+                    {Number(ledgerJeweller.creditFineBalance || 0).toFixed(3)} gm
+                  </p>
                 </div>
               </div>
               <button

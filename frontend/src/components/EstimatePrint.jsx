@@ -202,6 +202,12 @@ function EstimateCopy({ bill }) {
                           <span>Remaining Fine:</span>
                           <span>{remainingFine.toFixed(3)} gm</span>
                         </div>
+                        {Number(bill.creditFine || 0) > 0 && (
+                          <div className="flex justify-between font-bold">
+                            <span>Credit Fine:</span>
+                            <span>{Number(bill.creditFine).toFixed(3)} gm</span>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>

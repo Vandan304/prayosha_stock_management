@@ -88,6 +88,7 @@ const billSchema = new mongoose.Schema(
     goldTotalFine: { type: Number, default: 0 },
     receivedFine: { type: Number, default: 0 },
     remainingFine: { type: Number, default: 0 },
+    creditFine: { type: Number, default: 0 },
     todaysRate: { type: Number, default: 0 },
     rate: { type: Number, default: 0 },
     rateCutWeight: { type: Number, default: 0 },

@@ -337,8 +337,8 @@ export default function CreateBill() {
         ? computedRateCutWeight
         : 0;
     const receivedFine = round3(activeFineWeight + activeRateCutWeight);
-    const remainingFine = round3(goldTotalFine - receivedFine);
-    const exceedsTotal = receivedFine > goldTotalFine;
+    const remainingFine = round3(Math.max(0, goldTotalFine - receivedFine));
+    const creditFine = round3(Math.max(0, receivedFine - goldTotalFine));
     return {
       currentFine,
       lastFine: prevFine,
@@ -347,7 +347,7 @@ export default function CreateBill() {
       activeRateCutWeight: round3(activeRateCutWeight),
       receivedFine,
       remainingFine,
-      exceedsTotal,
+      creditFine,
     };
   }, [totals.totalFineWeight, lastFine, settlementType, fineWeightInput, computedRateCutWeight]);
 
@@ -373,6 +373,7 @@ export default function CreateBill() {
       goldTotalFine: goldBalanceCalc.goldTotalFine,
       receivedFine: goldBalanceCalc.receivedFine,
       remainingFine: goldBalanceCalc.remainingFine,
+      creditFine: goldBalanceCalc.creditFine,
       todaysRate:
         settlementType === 'Rate Cut' || settlementType === 'Both'
           ? Number(summary.todaysRate) || 0
@@ -423,12 +424,6 @@ export default function CreateBill() {
           setScanError('Rate Cut Amount is required.');
           return;
         }
-      }
-      if (goldBalanceCalc.exceedsTotal) {
-        setScanError(
-          `Received Fine (${goldBalanceCalc.receivedFine.toFixed(3)} gm) exceeds Total Fine (${goldBalanceCalc.goldTotalFine.toFixed(3)} gm). Cannot create a negative balance.`
-        );
-        return;
       }
     }
 
@@ -999,11 +994,10 @@ export default function CreateBill() {
               <span>Remaining Fine</span>
               <span>{goldBalanceCalc.remainingFine.toFixed(3)} gm</span>
             </div>
-            {goldBalanceCalc.exceedsTotal && (
-              <p className="pt-1 text-xs font-semibold text-red-600">
-                Warning: Received Fine exceeds Total Fine. Negative balance is not allowed.
-              </p>
-            )}
+            <div className="flex justify-between text-xs font-bold text-emerald-700">
+              <span>Credit Fine</span>
+              <span>{goldBalanceCalc.creditFine.toFixed(3)} gm</span>
+            </div>
           </div>
         </div>
       </div>
