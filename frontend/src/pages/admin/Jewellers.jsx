@@ -421,12 +421,14 @@ export default function Jewellers() {
                   <p className="text-xs font-semibold uppercase text-amber-800">Current Outstanding Fine</p>
                   <p className="text-2xl font-bold text-amber-900">{ledgerBalance.toFixed(3)} gm</p>
                 </div>
-                <div>
-                  <p className="text-xs font-semibold uppercase text-emerald-800">Available Credit Fine</p>
-                  <p className="text-2xl font-bold text-emerald-700">
-                    {Number(ledgerJeweller.creditFineBalance || 0).toFixed(3)} gm
-                  </p>
-                </div>
+                {Number(ledgerJeweller.creditFineBalance || 0) > 0 && (
+                  <div>
+                    <p className="text-xs font-semibold uppercase text-emerald-800">Available Credit Fine</p>
+                    <p className="text-2xl font-bold text-emerald-700">
+                      {Number(ledgerJeweller.creditFineBalance).toFixed(3)} gm
+                    </p>
+                  </div>
+                )}
               </div>
               <button
                 type="button"
