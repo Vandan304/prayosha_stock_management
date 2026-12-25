@@ -994,10 +994,12 @@ export default function CreateBill() {
               <span>Remaining Fine</span>
               <span>{goldBalanceCalc.remainingFine.toFixed(3)} gm</span>
             </div>
-            <div className="flex justify-between text-xs font-bold text-emerald-700">
-              <span>Credit Fine</span>
-              <span>{goldBalanceCalc.creditFine.toFixed(3)} gm</span>
-            </div>
+            {goldBalanceCalc.creditFine > 0 && (
+              <div className="flex justify-between text-xs font-bold text-emerald-700">
+                <span>Credit Fine</span>
+                <span>{goldBalanceCalc.creditFine.toFixed(3)} gm</span>
+              </div>
+            )}
           </div>
         </div>
       </div>
