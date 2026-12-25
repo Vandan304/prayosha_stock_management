@@ -67,6 +67,7 @@ export default function CreateBill() {
   const [scanSuccess, setScanSuccess] = useState('');
   const [saving, setSaving] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [finalizedBill, setFinalizedBill] = useState(null);
 
   const [summary, setSummary] = useState({
     todaysRate: '',
@@ -459,34 +460,10 @@ export default function CreateBill() {
       });
       setBillNumber(res.data.data.billNumber);
       if (targetStatus === 'Finalized') {
-        const finalizedBillNumber = res.data.data.billNumber;
-        // Automatically start a fresh new bill for the next customer
-        setItems([]);
-        setExpandedGroups(new Set());
-        setDueDate('');
-        setSettlementType('');
-        setFineWeightInput('');
-        setSummary({
-          todaysRate: '',
-          rate: '',
-          rateCutWeight: '',
-          rateCutAmount: '',
-          fineKasar: '',
-          lessKasar: '',
-          hmRoOtherFine: '',
-          goldBalance: '',
-          amountBalance: '',
-          remarks: '',
-          salesman: '',
-        });
+        // Stay on the same page in BILL_FINALIZED mode so admin can preview/print/download PDF
+        setFinalizedBill(res.data.data);
         setLastFine(round3(res.data.data.remainingFine || 0));
-        const nextNumRes = await api.get('/bills/next-number').catch(() => null);
-        if (nextNumRes?.data?.data?.billNumber) {
-          setBillNumber(nextNumRes.data.data.billNumber);
-        }
-        setScanSuccess(
-          `Bill ${finalizedBillNumber} finalized! Ready for next bill (${nextNumRes?.data?.data?.billNumber || 'new'}).`
-        );
+        setScanSuccess(`Bill ${res.data.data.billNumber} finalized successfully!`);
       } else {
         setScanSuccess(`Bill ${res.data.data.billNumber} saved as ${targetStatus}.`);
       }
@@ -503,9 +480,50 @@ export default function CreateBill() {
 
   if (!jeweller) {
     return (
-      <div className="mx-auto max-w-xl rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">
-        {scanError || 'Jeweller not found.'}{' '}
-        <Link to="/admin/jewellers" className="underline">Back to Jeweller List</Link>
+      <div className="mx-auto max-w-6xl space-y-5">
+        <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-5 print:hidden">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <CheckCircle2 className="h-7 w-7 text-emerald-700" />
+              <div>
+                <h1 className="text-xl font-bold text-stone-900">
+                  Bill {finalizedBill.billNumber} Finalized Successfully
+                </h1>
+                <p className="text-xs text-stone-600">
+                  Jeweller: {finalizedBill.jewellerSnapshot?.jewellerName} · Remaining Fine:{' '}
+                  <strong>{Number(finalizedBill.remainingFine || 0).toFixed(3)} gm</strong> · Due Date:{' '}
+                  <strong>{finalizedBill.dueDate ? finalizedBill.dueDate.split('-').reverse().join('-') : '—'}</strong>
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={handlePrintSavedBill}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-4 py-2 text-sm font-semibold text-white hover:bg-black"
+              >
+                <Printer className="h-4 w-4" /> Print / Download PDF
+              </button>
+              <button
+                type="button"
+                onClick={handleStartNewBill}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-700 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-800"
+              >
+                Start New Bill
+              </button>
+              <Link
+                to={`/admin/bills?jeweller=${finalizedBill.jeweller}`}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
+              >
+                Back to Bill History
+              </Link>
+            </div>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white p-4 shadow-sm print:border-none print:p-0 print:shadow-none">
+          <EstimatePrint bill={finalizedBill} />
+        </div>
       </div>
     );
   }
@@ -601,7 +619,103 @@ export default function CreateBill() {
               groupedItems.map((group) => {
                 const isExpanded = expandedGroups.has(group.key);
                 const hasMultiple = group.members.length > 1;
-                return (
+                const handleStartNewBill = async () => {
+    setFinalizedBill(null);
+    setItems([]);
+    setExpandedGroups(new Set());
+    setDueDate('');
+    setSettlementType('');
+    setFineWeightInput('');
+    setScanError('');
+    setScanSuccess('');
+    setSummary({
+      todaysRate: '',
+      rate: '',
+      rateCutWeight: '',
+      rateCutAmount: '',
+      fineKasar: '',
+      lessKasar: '',
+      hmRoOtherFine: '',
+      goldBalance: '',
+      amountBalance: '',
+      remarks: '',
+      salesman: '',
+    });
+    try {
+      const [nRes, gbRes] = await Promise.all([
+        api.get('/bills/next-number'),
+        api.get(`/jewellers/${jewellerId}/gold-balance`),
+      ]);
+      if (nRes.data.data?.billNumber) setBillNumber(nRes.data.data.billNumber);
+      setLastFine(round3(gbRes.data.data?.outstandingBalance || 0));
+    } catch {
+      // ignore
+    }
+  };
+
+  const handlePrintSavedBill = () => {
+    const prevTitle = document.title;
+    if (finalizedBill) {
+      const jName = String(finalizedBill.jewellerSnapshot?.jewellerName || 'Jeweller').replace(/\s+/g, '_');
+      document.title = `Bill_${finalizedBill.billNumber}_${jName}`;
+    }
+    window.print();
+    setTimeout(() => {
+      document.title = prevTitle;
+    }, 500);
+  };
+
+  if (finalizedBill) {
+    return (
+      <div className="mx-auto max-w-6xl space-y-5">
+        <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-5 print:hidden">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <CheckCircle2 className="h-7 w-7 text-emerald-700" />
+              <div>
+                <h1 className="text-xl font-bold text-stone-900">
+                  Bill {finalizedBill.billNumber} Finalized Successfully
+                </h1>
+                <p className="text-xs text-stone-600">
+                  Jeweller: {finalizedBill.jewellerSnapshot?.jewellerName} · Remaining Fine:{' '}
+                  <strong>{Number(finalizedBill.remainingFine || 0).toFixed(3)} gm</strong> · Due Date:{' '}
+                  <strong>{finalizedBill.dueDate ? finalizedBill.dueDate.split('-').reverse().join('-') : '—'}</strong>
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={handlePrintSavedBill}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-4 py-2 text-sm font-semibold text-white hover:bg-black"
+              >
+                <Printer className="h-4 w-4" /> Print / Download PDF
+              </button>
+              <button
+                type="button"
+                onClick={handleStartNewBill}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-700 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-800"
+              >
+                Start New Bill
+              </button>
+              <Link
+                to={`/admin/bills?jeweller=${finalizedBill.jeweller}`}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
+              >
+                Back to Bill History
+              </Link>
+            </div>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white p-4 shadow-sm print:border-none print:p-0 print:shadow-none">
+          <EstimatePrint bill={finalizedBill} />
+        </div>
+      </div>
+    );
+  }
+
+  return (
                   <>
                     <tr key={group.key} className={group.purity === '18K' ? 'bg-sky-50/40' : ''}>
                       <td className="px-2 py-2">{group.srNo}</td>

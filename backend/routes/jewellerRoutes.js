@@ -4,6 +4,7 @@ import { authorizeAdmin, protect } from '../middleware/authMiddleware.js';
 import Jeweller from '../models/Jeweller.js';
 import GoldBalanceTransaction from '../models/GoldBalanceTransaction.js';
 import {
+  adjustOpeningFine,
   createIndependentTransaction,
   getJewellerLedger,
   getJewellerOutstandingBalance,
@@ -301,6 +302,24 @@ router.get('/:id/transactions', async (req, res, next) => {
     });
     return res.status(200).json({
       success: true,
+      data: result,
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+// Gold Balance: audited adjustment to historical Opening Fine
+router.patch('/:id/opening-fine', async (req, res, next) => {
+  try {
+    const result = await adjustOpeningFine(
+      req.params.id,
+      req.body || {},
+      req.admin.id
+    );
+    return res.status(200).json({
+      success: true,
+      message: 'Opening fine adjusted and recorded in Gold Balance History.',
       data: result,
     });
   } catch (error) {

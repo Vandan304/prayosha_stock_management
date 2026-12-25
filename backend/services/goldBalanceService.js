@@ -104,6 +104,9 @@ export const validateAndComputeSettlement = (input = {}, { requireSelection = tr
 /**
  * Computes the authoritative outstanding fine balance for a jeweller
  * directly from their chronological ledger entries.
+ * Opening Fine is counted EXACTLY ONCE:
+ *   - If an OPENING ledger entry exists, it is already included in totalFineAdded.
+ *   - Only if NO OPENING ledger entry exists (legacy jeweller), add jeweller.openingFineBalance.
  */
 export const getJewellerOutstandingBalance = async (jewellerId) => {
   if (!mongoose.Types.ObjectId.isValid(jewellerId)) {
@@ -122,6 +125,9 @@ export const getJewellerOutstandingBalance = async (jewellerId) => {
         _id: null,
         totalFineAdded: { $sum: { $ifNull: ['$fineAdded', 0] } },
         totalReceivedFine: { $sum: { $ifNull: ['$totalReceivedFine', 0] } },
+        openingCount: {
+          $sum: { $cond: [{ $eq: ['$entryType', 'OPENING'] }, 1, 0] },
+        },
         txnCount: { $sum: 1 },
       },
     },
@@ -131,9 +137,78 @@ export const getJewellerOutstandingBalance = async (jewellerId) => {
     return round3(jeweller.openingFineBalance || 0);
   }
 
-  const opening = Number(jeweller.openingFineBalance || 0);
-  const balance = round3(opening + agg[0].totalFineAdded - agg[0].totalReceivedFine);
+  const hasOpeningTxn = agg[0].openingCount > 0;
+  const legacyOpening = hasOpeningTxn ? 0 : Number(jeweller.openingFineBalance || 0);
+  const balance = round3(legacyOpening + agg[0].totalFineAdded - agg[0].totalReceivedFine);
   return balance;
+};
+
+/**
+ * Corrects a jeweller's historical opening fine balance via an audited
+ * OPENING_ADJUSTMENT ledger entry without overwriting the original OPENING entry.
+ */
+export const adjustOpeningFine = async (jewellerId, { newOpeningFine, reason }, adminId) => {
+  if (!mongoose.Types.ObjectId.isValid(jewellerId)) {
+    throw createError('Invalid Jeweller ID.', 400);
+  }
+  const rawNew = Number(newOpeningFine);
+  if (newOpeningFine === undefined || newOpeningFine === null || newOpeningFine === '' || !Number.isFinite(rawNew) || rawNew < 0) {
+    throw createError('New Opening Fine must be a valid non-negative number.', 400);
+  }
+  const cleanNew = round3(rawNew);
+  const cleanReason = String(reason || '').trim();
+  if (!cleanReason) {
+    throw createError('Reason is required for an opening fine adjustment.', 400);
+  }
+
+  const jeweller = await Jeweller.findById(jewellerId);
+  if (!jeweller) {
+    throw createError('Jeweller not found.', 404);
+  }
+
+  const previousOpening = round3(jeweller.openingFineBalance || 0);
+  const adjustment = round3(cleanNew - previousOpening);
+  if (adjustment === 0) {
+    throw createError('New Opening Fine is the same as the current Opening Fine.', 400);
+  }
+
+  const balanceBefore = await getJewellerOutstandingBalance(jewellerId);
+  const balanceAfter = round3(balanceBefore + adjustment);
+  const datePart = new Date().toISOString().slice(0, 10);
+
+  const txn = await GoldBalanceTransaction.create({
+    transactionId: makeTxnId('OADJ'),
+    jeweller: jeweller._id,
+    transactionDate: datePart,
+    source: 'Opening',
+    bill: null,
+    billNumber: '',
+    entryType: 'OPENING_ADJUSTMENT',
+    selectionType: 'None',
+    fineAdded: adjustment > 0 ? adjustment : 0,
+    fineWeight: 0,
+    todaysRate: 0,
+    rateCutAmount: 0,
+    rateCutWeight: 0,
+    totalReceivedFine: adjustment < 0 ? round3(Math.abs(adjustment)) : 0,
+    balanceBefore,
+    balanceAfter,
+    referenceNote: `Opening Fine adjusted from ${previousOpening.toFixed(3)} to ${cleanNew.toFixed(3)} gm (${adjustment > 0 ? '+' : ''}${adjustment.toFixed(3)} gm). Reason: ${cleanReason}`,
+    createdBy: adminId || null,
+  });
+
+  jeweller.openingFineBalance = cleanNew;
+  jeweller.currentFineBalance = balanceAfter;
+  jeweller.updatedBy = adminId || jeweller.updatedBy;
+  await jeweller.save();
+
+  return {
+    transaction: txn,
+    previousOpening,
+    newOpening: cleanNew,
+    adjustment,
+    outstandingBalance: balanceAfter,
+  };
 };
 
 /**

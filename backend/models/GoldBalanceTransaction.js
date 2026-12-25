@@ -39,7 +39,7 @@ const goldBalanceTransactionSchema = new mongoose.Schema(
     },
     entryType: {
       type: String,
-      enum: ['BILL_FINE', 'RECEIPT', 'OPENING'],
+      enum: ['BILL_FINE', 'RECEIPT', 'OPENING', 'OPENING_ADJUSTMENT'],
       required: true,
       index: true,
     },
