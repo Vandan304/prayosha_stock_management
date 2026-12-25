@@ -8,17 +8,16 @@ const normalize = (v) =>
     .replace(/\s+/g, ' ');
 
 export const getBillGroupKey = (item) => {
-  const category = normalize(item.categoryName || item.category || '');
-  const objectName = normalize(item.itemDescription || item.objectName || category);
+  const category = normalize(item.categoryName || item.category || item.itemDescription || item.objectName || '');
   const jewelleryType = normalize(item.jewelleryType || '');
   const purity = normalize(item.purity || '');
   const touch = Number(item.touch || 0);
-  return `${category}|${objectName}|${jewelleryType}|${purity}|${touch}`;
+  return `${category}|${jewelleryType}|${purity}|${touch}`;
 };
 
 /**
  * Groups individual bill items immediately by normalized:
- *   Category + Object Name / Item Description + Jewellery Type + Purity + Touch
+ *   Category + Jewellery Type + Purity + Touch
  * Preserves every individual item inside `group.members` for traceability,
  * individual removal, and Sold status updates.
  */
