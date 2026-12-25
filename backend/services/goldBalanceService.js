@@ -140,7 +140,7 @@ export const getJewellerOutstandingBalance = async (jewellerId) => {
   const hasOpeningTxn = agg[0].openingCount > 0;
   const legacyOpening = hasOpeningTxn ? 0 : Number(jeweller.openingFineBalance || 0);
   const balance = round3(legacyOpening + agg[0].totalFineAdded - agg[0].totalReceivedFine);
-  return balance;
+  return Math.max(0, balance);
 };
 
 /**
@@ -172,15 +172,17 @@ export const getJewellerLedger = async (jewellerId, filters = {}) => {
     query.source = filters.source;
   }
 
-  const [transactions, outstandingBalance] = await Promise.all([
+  const [transactions, outstandingBalance, jewellerDoc] = await Promise.all([
     GoldBalanceTransaction.find(query)
       .sort({ transactionDate: -1, createdAt: -1 })
       .populate('createdBy', 'name email'),
     getJewellerOutstandingBalance(jewellerId),
+    Jeweller.findById(jId).select('creditFineBalance'),
   ]);
 
   return {
     outstandingBalance,
+    creditFineBalance: round3(jewellerDoc?.creditFineBalance || 0),
     transactions,
   };
 };
@@ -200,20 +202,25 @@ export const createIndependentTransaction = async (jewellerId, payload = {}, adm
   }
 
   const settlement = validateAndComputeSettlement(payload, { requireSelection: true });
-  const balanceBefore = await getJewellerOutstandingBalance(jewellerId);
+  const balanceBefore = Math.max(0, await getJewellerOutstandingBalance(jewellerId));
 
-  if (settlement.receivedFine > balanceBefore) {
-    throw createError(
-      `Received Fine (${settlement.receivedFine.toFixed(3)} gm) exceeds the outstanding balance (${balanceBefore.toFixed(3)} gm). Cannot create a negative balance.`,
-      400
-    );
-  }
+  // Automatically split excess Received Fine into Credit Fine (never reject or go negative)
+  const fineUsed = round3(Math.min(settlement.receivedFine, balanceBefore));
+  const balanceAfter = round3(Math.max(0, balanceBefore - settlement.receivedFine));
+  const creditFineGenerated = round3(Math.max(0, settlement.receivedFine - balanceBefore));
+  const previousCreditFine = round3(jeweller.creditFineBalance || 0);
+  const updatedCreditFine = round3(previousCreditFine + creditFineGenerated);
 
-  const balanceAfter = round3(balanceBefore - settlement.receivedFine);
   const transactionDate =
     payload.transactionDate && /^\d{4}-\d{2}-\d{2}$/.test(String(payload.transactionDate))
       ? String(payload.transactionDate)
       : new Date().toISOString().slice(0, 10);
+
+  const userNote = String(payload.referenceNote || '').trim();
+  const autoNote =
+    creditFineGenerated > 0
+      ? `${userNote ? `${userNote} | ` : ''}Fine Used: ${fineUsed.toFixed(3)} gm, Credit Fine: +${creditFineGenerated.toFixed(3)} gm`
+      : userNote;
 
   const txn = await GoldBalanceTransaction.create({
     transactionId: makeTxnId('RCPT'),
@@ -230,19 +237,27 @@ export const createIndependentTransaction = async (jewellerId, payload = {}, adm
     rateCutAmount: settlement.rateCutAmount,
     rateCutWeight: settlement.rateCutWeight,
     totalReceivedFine: settlement.receivedFine,
+    fineUsed,
+    creditFineGenerated,
+    previousCreditFine,
+    updatedCreditFine,
     balanceBefore,
     balanceAfter,
-    referenceNote: String(payload.referenceNote || '').trim(),
+    referenceNote: autoNote,
     createdBy: adminId || null,
   });
 
   jeweller.currentFineBalance = balanceAfter;
+  jeweller.creditFineBalance = updatedCreditFine;
   jeweller.updatedBy = adminId || jeweller.updatedBy;
   await jeweller.save();
 
   return {
     transaction: txn,
     outstandingBalance: balanceAfter,
+    creditFineBalance: updatedCreditFine,
+    fineUsed,
+    creditFineGenerated,
   };
 };
 

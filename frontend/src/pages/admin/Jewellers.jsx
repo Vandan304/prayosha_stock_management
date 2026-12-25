@@ -71,6 +71,13 @@ export default function Jewellers() {
       if (filters.source) params.source = filters.source;
       const res = await api.get(`/jewellers/${jId}/transactions`, { params });
       setLedgerBalance(Number(res.data.data?.outstandingBalance || 0));
+      if (res.data.data?.creditFineBalance !== undefined) {
+        setLedgerJeweller((prev) =>
+          prev && prev._id === jId
+            ? { ...prev, creditFineBalance: Number(res.data.data.creditFineBalance || 0) }
+            : prev
+        );
+      }
       setLedgerTxns(res.data.data?.transactions || []);
     } catch (err) {
       setLedgerError(err?.response?.data?.message || 'Failed to load gold balance ledger.');
@@ -105,7 +112,7 @@ export default function Jewellers() {
     try {
       const sendFine = receiptForm.selectionType === 'Fine' || receiptForm.selectionType === 'Both';
       const sendRC = receiptForm.selectionType === 'Rate Cut' || receiptForm.selectionType === 'Both';
-      await api.post(`/jewellers/${ledgerJeweller._id}/transactions`, {
+      const txRes = await api.post(`/jewellers/${ledgerJeweller._id}/transactions`, {
         selectionType: receiptForm.selectionType,
         fineWeight: sendFine ? Number(receiptForm.fineWeight) || 0 : 0,
         todaysRate: sendRC ? Number(receiptForm.todaysRate) || 0 : 0,
@@ -113,7 +120,12 @@ export default function Jewellers() {
         transactionDate: receiptForm.transactionDate,
         referenceNote: receiptForm.referenceNote.trim(),
       });
-      setLedgerSuccess('Gold balance transaction saved successfully.');
+      const creditGen = Number(txRes.data.data?.creditFineGenerated || 0);
+      setLedgerSuccess(
+        creditGen > 0
+          ? `Transaction saved! Outstanding cleared to 0.000 gm. Excess ${creditGen.toFixed(3)} gm added to Credit Fine.`
+          : 'Gold balance transaction saved successfully.'
+      );
       setShowAddReceipt(false);
       setReceiptForm({
         selectionType: 'Fine',
