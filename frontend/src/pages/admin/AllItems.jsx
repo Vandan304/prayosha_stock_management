@@ -218,6 +218,7 @@ export default function AllItems() {
                 <th className="px-4 py-3">Object ID</th>
                 <th className="px-4 py-3">Object Name</th>
                 <th className="px-4 py-3">Category</th>
+                <th className="px-4 py-3">Jewellery Type</th>
                 <th className="px-4 py-3">Size</th>
                 <th className="px-4 py-3">Gross (g)</th>
                 <th className="px-4 py-3">Net (g)</th>
@@ -230,13 +231,13 @@ export default function AllItems() {
             <tbody className="divide-y divide-stone-100">
               {loading ? (
                 <tr>
-                  <td colSpan={10} className="px-4 py-10 text-center text-stone-500">
+                  <td colSpan={11} className="px-4 py-10 text-center text-stone-500">
                     Loading stock...
                   </td>
                 </tr>
               ) : items.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="px-4 py-10 text-center text-stone-400">
+                  <td colSpan={11} className="px-4 py-10 text-center text-stone-400">
                     No jewellery items found.
                   </td>
                 </tr>
@@ -246,6 +247,7 @@ export default function AllItems() {
                     <td className="px-4 py-3 font-semibold text-stone-900">{item.objectId}</td>
                     <td className="px-4 py-3 text-stone-800">{item.objectName}</td>
                     <td className="px-4 py-3 text-stone-600">{item.categoryNameSnapshot}</td>
+                    <td className="px-4 py-3 text-stone-600">{item.jewelleryType || 'Not Assigned'}</td>
                     <td className="px-4 py-3 text-stone-600">{item.size || '—'}</td>
                     <td className="px-4 py-3">{Number(item.grossWeight).toFixed(3)}</td>
                     <td className="px-4 py-3">{Number(item.netWeight).toFixed(3)}</td>

@@ -4,6 +4,7 @@ import { ArrowLeft, AlertCircle } from 'lucide-react';
 import { fetchItemById, updateItem, updateItemStatus } from '../../services/itemService';
 
 const PURITIES = ['18K', '19K', '20K', '21K', '22K', '23K'];
+const JEWELLERY_TYPES = ['Plain Gold', 'Plain Casting', 'Diamond Casting'];
 
 export default function EditItem() {
   const { id } = useParams();
@@ -16,6 +17,7 @@ export default function EditItem() {
 
   const [form, setForm] = useState({
     objectName: '',
+    jewelleryType: '',
     size: '',
     grossWeight: '',
     netWeight: '',
@@ -31,6 +33,7 @@ export default function EditItem() {
         setItem(data);
         setForm({
           objectName: data.objectName,
+          jewelleryType: data.jewelleryType || '',
           size: data.size || '',
           grossWeight: data.grossWeight,
           netWeight: data.netWeight,
@@ -55,10 +58,16 @@ export default function EditItem() {
       return;
     }
 
+    if (!form.jewelleryType) {
+      setError('Please select a Jewellery Type.');
+      return;
+    }
+
     setSaving(true);
     try {
       await updateItem(id, {
         objectName: form.objectName.trim(),
+        jewelleryType: form.jewelleryType,
         size: form.size.trim(),
         grossWeight: Number(gross.toFixed(3)),
         netWeight: Number(net.toFixed(3)),
@@ -119,6 +128,21 @@ export default function EditItem() {
               onChange={(e) => setForm({ ...form, objectName: e.target.value })}
               className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
             />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-medium text-stone-700">Jewellery Type *</label>
+            <select
+              required
+              value={form.jewelleryType}
+              onChange={(e) => setForm({ ...form, jewelleryType: e.target.value })}
+              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+            >
+              <option value="">Select Jewellery Type</option>
+              {JEWELLERY_TYPES.map((t) => (
+                <option key={t} value={t}>{t}</option>
+              ))}
+            </select>
           </div>
 
           <div>

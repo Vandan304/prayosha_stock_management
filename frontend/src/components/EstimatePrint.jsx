@@ -63,14 +63,15 @@ function EstimateCopy({ bill }) {
                 <table className="w-full border-collapse text-[14.5px]">
                   <thead>
                     <tr className="border-b border-black bg-stone-100">
-                      <th className="border-r border-black px-0.5 py-1 text-center w-[5%]">Sr.</th>
-                      <th className="border-r border-black px-1 py-1 text-left w-[24%]">Item Description</th>
-                      <th className="border-r border-black px-0.5 py-1 text-center w-[5%]">Pcs</th>
-                      <th className="border-r border-black px-0.5 py-1 text-right w-[9%]">G. Wt</th>
-                      <th className="border-r border-black px-0.5 py-1 text-right w-[8%]">Less</th>
-                      <th className="border-r border-black px-0.5 py-1 text-right w-[9%]">Net Wt</th>
+                      <th className="border-r border-black px-0.5 py-1 text-center w-[4%]">Sr.</th>
+                      <th className="border-r border-black px-1 py-1 text-left w-[17%]">Item Description</th>
+                      <th className="border-r border-black px-0.5 py-1 text-left w-[13%]">Jewellery Type</th>
+                      <th className="border-r border-black px-0.5 py-1 text-center w-[4%]">Pcs</th>
+                      <th className="border-r border-black px-0.5 py-1 text-right w-[8%]">G. Wt</th>
+                      <th className="border-r border-black px-0.5 py-1 text-right w-[7%]">Less</th>
+                      <th className="border-r border-black px-0.5 py-1 text-right w-[8%]">Net Wt</th>
                       <th className="border-r border-black px-0.5 py-1 text-center w-[6%]">Pur.</th>
-                      <th className="border-r border-black px-0.5 py-1 text-right w-[7%]">Touch</th>
+                      <th className="border-r border-black px-0.5 py-1 text-right w-[6%]">Touch</th>
                       <th className="border-r border-black px-0.5 py-1 text-right w-[6%]">Wst</th>
                       <th className="border-r border-black px-0.5 py-1 text-right w-[10%]">Fine</th>
                       <th className="px-0.5 py-1 text-right w-[11%]">Amt.</th>
@@ -84,6 +85,9 @@ function EstimateCopy({ bill }) {
                         </td>
                         <td className="border-r border-black px-1 py-1 leading-tight">
                           <div className="font-medium">{it.itemDescription}</div>
+                        </td>
+                        <td className="border-r border-black px-0.5 py-1 leading-tight text-[13px]">
+                          {it.jewelleryType || '—'}
                         </td>
                         <td className="border-r border-black px-0.5 py-1 text-center">{it.pcs}</td>
                         <td className="border-r border-black px-0.5 py-1 text-right">{Number(it.grossWeight).toFixed(3)}</td>
@@ -110,12 +114,12 @@ function EstimateCopy({ bill }) {
                   <table className="w-full border-collapse text-[14.5px]">
                     <tfoot>
                       <tr className="border-b border-black font-bold bg-stone-50">
-                        <td className="border-r border-black px-1 py-1 text-right w-[29%]">Received Total</td>
-                        <td className="border-r border-black px-0.5 py-1 text-center w-[5%]">{bill.totalPcs}</td>
-                        <td className="border-r border-black px-0.5 py-1 text-right w-[9%]">{Number(bill.totalGrossWeight).toFixed(3)}</td>
-                        <td className="border-r border-black px-0.5 py-1 text-right w-[8%]">{Number(bill.totalLessWeight || 0).toFixed(3)}</td>
-                        <td className="border-r border-black px-0.5 py-1 text-right w-[9%]">{Number(bill.totalNetWeight).toFixed(3)}</td>
-                        <td className="border-r border-black px-0.5 py-1 w-[19%]" />
+                        <td className="border-r border-black px-1 py-1 text-right w-[34%]">Received Total</td>
+                        <td className="border-r border-black px-0.5 py-1 text-center w-[4%]">{bill.totalPcs}</td>
+                        <td className="border-r border-black px-0.5 py-1 text-right w-[8%]">{Number(bill.totalGrossWeight).toFixed(3)}</td>
+                        <td className="border-r border-black px-0.5 py-1 text-right w-[7%]">{Number(bill.totalLessWeight || 0).toFixed(3)}</td>
+                        <td className="border-r border-black px-0.5 py-1 text-right w-[8%]">{Number(bill.totalNetWeight).toFixed(3)}</td>
+                        <td className="border-r border-black px-0.5 py-1 w-[18%]" />
                         <td className="border-r border-black px-0.5 py-1 text-right w-[10%]">{combinedTotalFine.toFixed(3)}</td>
                         <td className="px-0.5 py-1 text-right w-[11%]">{Number(bill.totalAmount || 0).toFixed(2)}</td>
                       </tr>

@@ -35,18 +35,31 @@
 
 .jewellery-label-primary-row {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 1mm;
+  gap: 0.8mm;
   min-width: 0;
 }
 
 .jewellery-label-primary {
-  font-size: 7pt;
+  font-size: 6.5pt;
   font-weight: 700;
+  line-height: 1.05;
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.jewellery-label-brand {
+  font-size: 5pt;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.02em;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex-shrink: 0;
+  text-align: right;
+  color: #000000;
 }
 
 .jewellery-label-size {

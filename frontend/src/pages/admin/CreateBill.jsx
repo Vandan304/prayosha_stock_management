@@ -153,6 +153,7 @@ export default function CreateBill() {
         qrToken: scannedItem.qrToken || '',
         itemDescription: scannedItem.objectName,
         categoryName: scannedItem.category,
+        jewelleryType: scannedItem.jewelleryType || '',
         pcs: 1,
         grossWeight,
         lessWeight,
@@ -167,7 +168,9 @@ export default function CreateBill() {
       };
 
       setItems((prev) => [...prev, newRow]);
-      setScanSuccess(`Added ${scannedItem.objectId} (${scannedItem.objectName} · ${purity}) — enter Wst.`);
+      setScanSuccess(
+        `Added ${scannedItem.objectId} (${scannedItem.objectName}${scannedItem.jewelleryType ? ` · ${scannedItem.jewelleryType}` : ''} · ${purity}) — enter Wst.`
+      );
     } catch (err) {
       setScanError(err?.response?.data?.message || 'Invalid or unauthorized QR token.');
     }
@@ -466,6 +469,7 @@ export default function CreateBill() {
             <tr>
               <th className="px-2 py-2.5">Sr.</th>
               <th className="px-2 py-2.5">Item Description</th>
+              <th className="px-2 py-2.5">Jewellery Type</th>
               <th className="px-2 py-2.5">Pcs</th>
               <th className="px-2 py-2.5">G. Wt</th>
               <th className="px-2 py-2.5">Less Wt</th>
@@ -481,7 +485,7 @@ export default function CreateBill() {
           <tbody className="divide-y divide-stone-100">
             {groupedItems.length === 0 ? (
               <tr>
-                <td colSpan={12} className="px-4 py-8 text-center text-stone-400">
+                <td colSpan={13} className="px-4 py-8 text-center text-stone-400">
                   No items scanned yet. Use the QR scanner above to add jewellery items.
                 </td>
               </tr>
@@ -511,9 +515,6 @@ export default function CreateBill() {
                           )}
                           <span>
                             {group.itemDescription}{' '}
-                            {!hasMultiple && group.members[0] && (
-                              <span className="text-stone-400">({group.members[0].objectId})</span>
-                            )}
                             {hasMultiple && (
                               <span className="text-[10px] font-semibold text-amber-800">
                                 ({group.pcs} items grouped)
@@ -521,6 +522,9 @@ export default function CreateBill() {
                             )}
                           </span>
                         </div>
+                      </td>
+                      <td className="px-2 py-2 text-stone-700">
+                        {group.jewelleryType || '—'}
                       </td>
                       <td className="px-2 py-2 font-semibold">{group.pcs}</td>
                       <td className="px-2 py-2">{Number(group.grossWeight).toFixed(3)}</td>
@@ -579,6 +583,7 @@ export default function CreateBill() {
                         <td className="px-2 py-1.5 pl-7">
                           <span className="font-semibold text-stone-800">{m.objectId}</span> — {m.itemDescription}
                         </td>
+                        <td className="px-2 py-1.5">{m.jewelleryType || '—'}</td>
                         <td className="px-2 py-1.5">1</td>
                         <td className="px-2 py-1.5">{Number(m.grossWeight).toFixed(3)}</td>
                         <td className="px-2 py-1.5">{Number(m.lessWeight).toFixed(3)}</td>

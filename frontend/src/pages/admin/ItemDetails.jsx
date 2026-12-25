@@ -115,6 +115,10 @@ export default function ItemDetails() {
               <p className="font-medium text-stone-800">{item.categoryNameSnapshot}</p>
             </div>
             <div>
+              <p className="text-xs text-stone-500">Jewellery Type</p>
+              <p className="font-medium text-stone-800">{item.jewelleryType || 'Not Assigned'}</p>
+            </div>
+            <div>
               <p className="text-xs text-stone-500">Size</p>
               <p className="font-medium text-stone-800">{item.size || '—'}</p>
             </div>

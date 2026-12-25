@@ -5,6 +5,7 @@ import { fetchCategories } from '../../services/categoryService';
 import { createItem } from '../../services/itemService';
 
 const PURITIES = ['18K', '19K', '20K', '21K', '22K', '23K'];
+const JEWELLERY_TYPES = ['Plain Gold', 'Plain Casting', 'Diamond Casting'];
 
 export default function AddItem() {
   const navigate = useNavigate();
@@ -16,6 +17,7 @@ export default function AddItem() {
   const [form, setForm] = useState({
     objectName: '',
     category: '',
+    jewelleryType: '',
     size: '',
     grossWeight: '',
     netWeight: '',
@@ -45,6 +47,10 @@ export default function AddItem() {
       setError('Please select a Category.');
       return;
     }
+    if (!form.jewelleryType) {
+      setError('Please select a Jewellery Type.');
+      return;
+    }
     if (!Number.isFinite(gross) || gross <= 0) {
       setError('Gross Weight must be greater than zero.');
       return;
@@ -63,6 +69,7 @@ export default function AddItem() {
       const item = await createItem({
         objectName: form.objectName.trim(),
         category: form.category,
+        jewelleryType: form.jewelleryType,
         size: form.size.trim(),
         grossWeight: Number(gross.toFixed(3)),
         netWeight: Number(net.toFixed(3)),
@@ -85,6 +92,7 @@ export default function AddItem() {
     setForm({
       objectName: '',
       category: '',
+      jewelleryType: '',
       size: '',
       grossWeight: '',
       netWeight: '',
@@ -116,6 +124,10 @@ export default function AddItem() {
           <div>
             <p className="text-xs text-stone-500">Category</p>
             <p className="font-medium text-stone-800">{createdItem.categoryNameSnapshot}</p>
+          </div>
+          <div>
+            <p className="text-xs text-stone-500">Jewellery Type</p>
+            <p className="font-medium text-stone-800">{createdItem.jewelleryType}</p>
           </div>
           <div>
             <p className="text-xs text-stone-500">Purity</p>
@@ -211,6 +223,23 @@ export default function AddItem() {
               placeholder="Select a category first"
               className="w-full rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-700 focus:outline-none"
             />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-medium text-stone-700">
+              Jewellery Type *
+            </label>
+            <select
+              required
+              value={form.jewelleryType}
+              onChange={(e) => setForm({ ...form, jewelleryType: e.target.value })}
+              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-amber-600 focus:outline-none"
+            >
+              <option value="">Select Jewellery Type</option>
+              {JEWELLERY_TYPES.map((t) => (
+                <option key={t} value={t}>{t}</option>
+              ))}
+            </select>
           </div>
 
           <div>

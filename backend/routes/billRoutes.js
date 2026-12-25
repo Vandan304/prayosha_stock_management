@@ -93,6 +93,7 @@ const buildBillItemsAndTotals = async (rawItems = []) => {
       itemDescription: row.itemDescription?.trim() || dbItem.objectName,
       categoryId: dbItem.category?._id || dbItem.category,
       categoryName: dbItem.category?.name || dbItem.categoryNameSnapshot,
+      jewelleryType: dbItem.jewelleryType || row.jewelleryType || '',
       pcs,
       grossWeight,
       lessWeight,

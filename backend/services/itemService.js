@@ -1,6 +1,10 @@
 import mongoose from 'mongoose';
 import Category from '../models/Category.js';
-import Item, { ALLOWED_PURITIES, ALLOWED_STATUSES } from '../models/Item.js';
+import Item, {
+  ALLOWED_JEWELLERY_TYPES,
+  ALLOWED_PURITIES,
+  ALLOWED_STATUSES,
+} from '../models/Item.js';
 import DeletedItem from '../models/DeletedItem.js';
 import Sale from '../models/Sale.js';
 import generateObjectId from './objectIdService.js';
@@ -41,6 +45,17 @@ const validateWeights = (grossWeight, netWeight) => {
   return { grossWeight: gross, netWeight: net };
 };
 
+const validateJewelleryType = (value) => {
+  const clean = typeof value === 'string' ? value.trim() : '';
+  if (!ALLOWED_JEWELLERY_TYPES.includes(clean)) {
+    throw createError(
+      `Jewellery Type is required and must be one of: ${ALLOWED_JEWELLERY_TYPES.join(', ')}.`,
+      400
+    );
+  }
+  return clean;
+};
+
 const validatePurityAnd916 = (purity, is916, confirmPurityMismatch = false) => {
   const cleanPurity = typeof purity === 'string' ? purity.trim().toUpperCase() : '';
   if (!ALLOWED_PURITIES.includes(cleanPurity)) {
@@ -78,6 +93,7 @@ const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export const createItem = async (payload, adminId) => {
   const {
     category: categoryId,
+    jewelleryType,
     size = '',
     grossWeight,
     netWeight,
@@ -99,6 +115,7 @@ export const createItem = async (payload, adminId) => {
 
   // Backend is the source of truth: automatically derive Object Name from Category
   const cleanName = category.name.trim();
+  const cleanJewelleryType = validateJewelleryType(jewelleryType);
   const weights = validateWeights(grossWeight, netWeight);
   const purityData = validatePurityAnd916(purity, is916, confirmPurityMismatch);
   const cleanRsPrice = parseOptionalPrice(rsPrice);
@@ -115,6 +132,7 @@ export const createItem = async (payload, adminId) => {
     category: category._id,
     categoryNameSnapshot: category.name,
     categoryPrefixSnapshot: category.prefix,
+    jewelleryType: cleanJewelleryType,
     size: typeof size === 'string' ? size.trim() : String(size ?? '').trim(),
     grossWeight: weights.grossWeight,
     netWeight: weights.netWeight,
@@ -145,6 +163,7 @@ export const createItem = async (payload, adminId) => {
         objectId: item.objectId,
         objectName: item.objectName,
         category: category.name,
+        jewelleryType: item.jewelleryType,
         size: item.size,
         grossWeight: item.grossWeight,
         netWeight: item.netWeight,
@@ -163,6 +182,7 @@ export const listItems = async (query = {}) => {
   const {
     q,
     category,
+    jewelleryType,
     size,
     purity,
     is916,
@@ -182,6 +202,10 @@ export const listItems = async (query = {}) => {
 
   if (category && mongoose.Types.ObjectId.isValid(category)) {
     filter.category = category;
+  }
+
+  if (jewelleryType && ALLOWED_JEWELLERY_TYPES.includes(String(jewelleryType).trim())) {
+    filter.jewelleryType = String(jewelleryType).trim();
   }
 
   if (size !== undefined && String(size).trim() !== '') {
@@ -255,6 +279,7 @@ export const updateItem = async (id, payload, adminId) => {
   const previousData = {
     objectId: item.objectId,
     objectName: item.objectName,
+    jewelleryType: item.jewelleryType || '',
     size: item.size,
     grossWeight: item.grossWeight,
     netWeight: item.netWeight,
@@ -268,6 +293,10 @@ export const updateItem = async (id, payload, adminId) => {
     const cleanName = typeof payload.objectName === 'string' ? payload.objectName.trim() : '';
     if (!cleanName) throw createError('Object name cannot be empty.', 400);
     item.objectName = cleanName;
+  }
+
+  if (payload.jewelleryType !== undefined) {
+    item.jewelleryType = validateJewelleryType(payload.jewelleryType);
   }
 
   if (payload.size !== undefined) {
@@ -313,6 +342,7 @@ export const updateItem = async (id, payload, adminId) => {
     newData: {
       objectId: item.objectId,
       objectName: item.objectName,
+      jewelleryType: item.jewelleryType || '',
       size: item.size,
       grossWeight: item.grossWeight,
       netWeight: item.netWeight,

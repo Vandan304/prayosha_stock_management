@@ -190,6 +190,16 @@ export default function AdminQRScannerPage() {
               {!editing ? (
                 <div className="grid grid-cols-2 gap-3 text-sm">
                   <div>
+                    <p className="text-xs text-stone-500">Jewellery Type</p>
+                    <p className="font-semibold">{item.jewelleryType || 'Not Assigned'}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-stone-500">Touch</p>
+                    <p className="font-semibold">
+                      {item.purity === '22K' ? 92 : item.purity === '18K' ? 76 : '—'}
+                    </p>
+                  </div>
+                  <div>
                     <p className="text-xs text-stone-500">Gross Weight</p>
                     <p className="font-semibold">
                       {Number(item.grossWeight).toFixed(3)} g

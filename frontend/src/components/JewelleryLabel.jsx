@@ -73,7 +73,10 @@ export default function JewelleryLabel({ item, mode = 'both' }) {
             <div className="jewellery-label-qr bg-stone-100" />
           )}
           <div className="jewellery-label-info">
-            <div className="jewellery-label-primary">{item.objectId}</div>
+            <div className="jewellery-label-primary-row">
+              <div className="jewellery-label-primary">{item.objectId}</div>
+              <span className="jewellery-label-brand">PYS</span>
+            </div>
             <div className="jewellery-label-secondary">
               Gross: {Number(item.grossWeight).toFixed(3)} g
             </div>
@@ -102,7 +105,10 @@ export default function JewelleryLabel({ item, mode = 'both' }) {
             <div className="jewellery-label-qr bg-stone-100" />
           )}
           <div className="jewellery-label-info">
-            <div className="jewellery-label-primary">{item.objectName}</div>
+            <div className="jewellery-label-primary-row">
+              <div className="jewellery-label-primary">{item.objectName}</div>
+              <span className="jewellery-label-brand">PYS</span>
+            </div>
             <div className="jewellery-label-secondary">
               Purity: {formatPurityDisplay(item.purity)}
             </div>

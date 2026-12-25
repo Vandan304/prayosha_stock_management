@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 
 export const ALLOWED_PURITIES = ['18K', '19K', '20K', '21K', '22K', '23K'];
+export const ALLOWED_JEWELLERY_TYPES = ['Plain Gold', 'Plain Casting', 'Diamond Casting'];
 export const ALLOWED_STATUSES = ['Available', 'Sold', 'Archived', 'Under Inspection'];
 
 const roundWeight = (value) => {
@@ -41,6 +42,15 @@ const itemSchema = new mongoose.Schema(
       required: true,
       uppercase: true,
       trim: true,
+    },
+    jewelleryType: {
+      type: String,
+      enum: {
+        values: ALLOWED_JEWELLERY_TYPES,
+        message: `Jewellery Type must be one of: ${ALLOWED_JEWELLERY_TYPES.join(', ')}`,
+      },
+      required: [true, 'Jewellery Type is required'],
+      index: true,
     },
     size: {
       type: String,

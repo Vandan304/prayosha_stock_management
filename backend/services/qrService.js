@@ -52,6 +52,7 @@ const formatAdminItem = (item) => ({
   objectName: item.objectName,
   category: item.category?.name || item.categoryNameSnapshot,
   categoryPrefix: item.category?.prefix || item.categoryPrefixSnapshot,
+  jewelleryType: item.jewelleryType || '',
   size: item.size || '',
   grossWeight: item.grossWeight,
   netWeight: item.netWeight,

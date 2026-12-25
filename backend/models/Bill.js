@@ -9,6 +9,7 @@ const billItemSchema = new mongoose.Schema(
     itemDescription: { type: String, required: true, trim: true },
     categoryId: { type: mongoose.Schema.Types.ObjectId, ref: 'Category' },
     categoryName: { type: String, default: '' },
+    jewelleryType: { type: String, default: '', trim: true },
     pcs: { type: Number, default: 1, min: 1 },
     grossWeight: { type: Number, required: true, min: 0 },
     lessWeight: { type: Number, default: 0, min: 0 },
