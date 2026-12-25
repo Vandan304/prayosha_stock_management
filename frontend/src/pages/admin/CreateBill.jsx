@@ -58,6 +58,7 @@ export default function CreateBill() {
   );
   const [dueDate, setDueDate] = useState('');
   const [lastFine, setLastFine] = useState(0);
+  const [availableCreditFine, setAvailableCreditFine] = useState(0);
   const [settlementType, setSettlementType] = useState('');
   const [fineWeightInput, setFineWeightInput] = useState('');
 
@@ -103,6 +104,7 @@ export default function CreateBill() {
         setJeweller(jRes.data.data);
         setBillNumber(nRes.data.data?.billNumber || '00001');
         setLastFine(round3(gbRes.data.data?.outstandingBalance || 0));
+        setAvailableCreditFine(round3(gbRes.data.data?.creditFineBalance || 0));
       })
       .catch((err) => {
         setScanError(err?.response?.data?.message || 'Failed to load jeweller details.');
@@ -337,19 +339,25 @@ export default function CreateBill() {
         ? computedRateCutWeight
         : 0;
     const receivedFine = round3(activeFineWeight + activeRateCutWeight);
-    const remainingFine = round3(Math.max(0, goldTotalFine - receivedFine));
-    const creditFine = round3(Math.max(0, receivedFine - goldTotalFine));
+    const prevCredit = round3(Math.max(0, availableCreditFine));
+    const creditFineUsed = round3(Math.min(goldTotalFine, prevCredit));
+    const fineAfterCredit = round3(Math.max(0, goldTotalFine - creditFineUsed));
+    const remainingFine = round3(Math.max(0, fineAfterCredit - receivedFine));
+    const creditFine = round3(Math.max(0, receivedFine - fineAfterCredit));
     return {
       currentFine,
       lastFine: prevFine,
       goldTotalFine,
+      previousCreditFine: prevCredit,
+      creditFineUsed,
+      fineAfterCredit,
       activeFineWeight: round3(activeFineWeight),
       activeRateCutWeight: round3(activeRateCutWeight),
       receivedFine,
       remainingFine,
       creditFine,
     };
-  }, [totals.totalFineWeight, lastFine, settlementType, fineWeightInput, computedRateCutWeight]);
+  }, [totals.totalFineWeight, lastFine, availableCreditFine, settlementType, fineWeightInput, computedRateCutWeight]);
 
   const currentBillSnapshot = useMemo(
     () => ({
@@ -371,6 +379,8 @@ export default function CreateBill() {
       fineWeight: goldBalanceCalc.activeFineWeight,
       lastFine: goldBalanceCalc.lastFine,
       goldTotalFine: goldBalanceCalc.goldTotalFine,
+      previousCreditFine: goldBalanceCalc.previousCreditFine,
+      creditFineUsed: goldBalanceCalc.creditFineUsed,
       receivedFine: goldBalanceCalc.receivedFine,
       remainingFine: goldBalanceCalc.remainingFine,
       creditFine: goldBalanceCalc.creditFine,
@@ -986,6 +996,18 @@ export default function CreateBill() {
               <span>Total Fine</span>
               <span>{goldBalanceCalc.goldTotalFine.toFixed(3)} gm</span>
             </div>
+            {goldBalanceCalc.previousCreditFine > 0 && (
+              <div className="flex justify-between text-emerald-800">
+                <span>Previous Credit Fine</span>
+                <span className="font-semibold">{goldBalanceCalc.previousCreditFine.toFixed(3)} gm</span>
+              </div>
+            )}
+            {goldBalanceCalc.creditFineUsed > 0 && (
+              <div className="flex justify-between text-emerald-800 font-semibold">
+                <span>Credit Fine Used</span>
+                <span>-{goldBalanceCalc.creditFineUsed.toFixed(3)} gm</span>
+              </div>
+            )}
             <div className="flex justify-between text-emerald-800">
               <span>Received Fine</span>
               <span className="font-semibold">{goldBalanceCalc.receivedFine.toFixed(3)} gm</span>

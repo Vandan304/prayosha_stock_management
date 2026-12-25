@@ -287,13 +287,19 @@ router.patch('/:id/status', async (req, res, next) => {
   }
 });
 
-// Gold Balance: current authoritative outstanding fine balance
+// Gold Balance: current authoritative outstanding fine balance & available credit
 router.get('/:id/gold-balance', async (req, res, next) => {
   try {
-    const outstandingBalance = await getJewellerOutstandingBalance(req.params.id);
+    const [outstandingBalance, jewellerDoc] = await Promise.all([
+      getJewellerOutstandingBalance(req.params.id),
+      Jeweller.findById(req.params.id).select('creditFineBalance'),
+    ]);
     return res.status(200).json({
       success: true,
-      data: { outstandingBalance },
+      data: {
+        outstandingBalance,
+        creditFineBalance: round3(jewellerDoc?.creditFineBalance || 0),
+      },
     });
   } catch (error) {
     return next(error);

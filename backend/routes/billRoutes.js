@@ -346,8 +346,11 @@ router.post('/', async (req, res, next) => {
 
     const lastFine = await getJewellerOutstandingBalance(jeweller._id);
     const goldTotalFine = round3(calculated.totalFineWeight + lastFine);
-    const remainingFine = round3(Math.max(0, goldTotalFine - settlement.receivedFine));
-    const creditFine = round3(Math.max(0, settlement.receivedFine - goldTotalFine));
+    const previousCreditFine = round3(Math.max(0, jeweller.creditFineBalance || 0));
+    const creditFineUsed = round3(Math.min(goldTotalFine, previousCreditFine));
+    const fineAfterCredit = round3(Math.max(0, goldTotalFine - creditFineUsed));
+    const remainingFine = round3(Math.max(0, fineAfterCredit - settlement.receivedFine));
+    const creditFine = round3(Math.max(0, settlement.receivedFine - fineAfterCredit));
 
     // Check that no item is already Sold before finalizing
     if (isFinalizing) {
@@ -409,6 +412,8 @@ router.post('/', async (req, res, next) => {
       fineWeight: settlement.fineWeight,
       lastFine,
       goldTotalFine,
+      previousCreditFine,
+      creditFineUsed,
       receivedFine: settlement.receivedFine,
       remainingFine,
       creditFine,
@@ -438,6 +443,8 @@ router.post('/', async (req, res, next) => {
         settlement,
         remainingFine,
         creditFine,
+        previousCreditFine,
+        creditFineUsed,
         adminId: req.admin.id,
       });
     }
