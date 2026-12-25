@@ -460,9 +460,9 @@ export default function CreateBill() {
       });
       setBillNumber(res.data.data.billNumber);
       if (targetStatus === 'Finalized') {
-        // Stay on the same page in BILL_FINALIZED mode so admin can preview/print/download PDF
+        // Stay on the same page in BILL_FINALIZED mode with its immutable snapshot.
+        // Do NOT update lastFine here; it is fetched fresh when starting the next new bill.
         setFinalizedBill(res.data.data);
-        setLastFine(round3(res.data.data.remainingFine || 0));
         setScanSuccess(`Bill ${res.data.data.billNumber} finalized successfully!`);
       } else {
         setScanSuccess(`Bill ${res.data.data.billNumber} saved as ${targetStatus}.`);
