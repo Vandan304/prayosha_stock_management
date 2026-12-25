@@ -2,10 +2,12 @@ import { Router } from 'express';
 import mongoose from 'mongoose';
 import { authorizeAdmin, protect } from '../middleware/authMiddleware.js';
 import Jeweller from '../models/Jeweller.js';
+import GoldBalanceTransaction from '../models/GoldBalanceTransaction.js';
 import {
   createIndependentTransaction,
   getJewellerLedger,
   getJewellerOutstandingBalance,
+  round3,
 } from '../services/goldBalanceService.js';
 
 const router = Router();
@@ -100,6 +102,7 @@ router.post('/', async (req, res, next) => {
       ownerName,
       mobile,
       city,
+      openingFineBalance = 0,
       allowedCategories = [],
       allowedTouches = [],
       defaultTouch = null,
@@ -114,6 +117,18 @@ router.post('/', async (req, res, next) => {
       });
     }
 
+    const rawOpening =
+      openingFineBalance === '' || openingFineBalance === null || openingFineBalance === undefined
+        ? 0
+        : Number(openingFineBalance);
+    if (!Number.isFinite(rawOpening) || rawOpening < 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Opening Fine must be a valid non-negative number.',
+      });
+    }
+    const cleanOpening = round3(rawOpening);
+
     const touches = Array.from(new Set(parseTouches(allowedTouches)));
     const validCats = Array.isArray(allowedCategories)
       ? allowedCategories.filter((id) => mongoose.Types.ObjectId.isValid(id))
@@ -124,6 +139,8 @@ router.post('/', async (req, res, next) => {
       ownerName: ownerName.trim(),
       mobile: mobile.trim(),
       city: city.trim(),
+      openingFineBalance: cleanOpening,
+      currentFineBalance: cleanOpening,
       allowedCategories: validCats,
       allowedTouches: touches,
       defaultTouch:
@@ -135,6 +152,30 @@ router.post('/', async (req, res, next) => {
       createdBy: req.admin.id,
       updatedBy: req.admin.id,
     });
+
+    if (cleanOpening > 0) {
+      const datePart = new Date().toISOString().slice(0, 10);
+      await GoldBalanceTransaction.create({
+        transactionId: `OPEN-${datePart.replace(/-/g, '')}-${jeweller._id.toString().slice(-6).toUpperCase()}`,
+        jeweller: jeweller._id,
+        transactionDate: datePart,
+        source: 'Opening',
+        bill: null,
+        billNumber: '',
+        entryType: 'OPENING',
+        selectionType: 'None',
+        fineAdded: cleanOpening,
+        fineWeight: 0,
+        todaysRate: 0,
+        rateCutAmount: 0,
+        rateCutWeight: 0,
+        totalReceivedFine: 0,
+        balanceBefore: 0,
+        balanceAfter: cleanOpening,
+        referenceNote: 'Opening Fine Balance',
+        createdBy: req.admin.id,
+      });
+    }
 
     const populated = await jeweller.populate('allowedCategories', 'name prefix isActive');
     return res.status(201).json({

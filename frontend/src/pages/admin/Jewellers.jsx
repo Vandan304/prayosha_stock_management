@@ -19,6 +19,7 @@ const EMPTY_FORM = {
   ownerName: '',
   mobile: '',
   city: '',
+  openingFineBalance: '',
 };
 
 export default function Jewellers() {
@@ -181,6 +182,12 @@ export default function Jewellers() {
       ownerName: form.ownerName.trim(),
       mobile: form.mobile.trim(),
       city: form.city.trim(),
+      ...(!editingId
+        ? {
+            openingFineBalance:
+              form.openingFineBalance === '' ? 0 : Number(form.openingFineBalance),
+          }
+        : {}),
     };
 
     try {
@@ -711,6 +718,25 @@ export default function Jewellers() {
                   className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
                 />
               </div>
+              {!editingId && (
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-stone-700">
+                    Opening / Remaining Fine (grams)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.001"
+                    placeholder="0.000"
+                    value={form.openingFineBalance}
+                    onChange={(e) => setForm({ ...form, openingFineBalance: e.target.value })}
+                    className="w-full rounded-lg border border-amber-400 px-3 py-2 text-sm font-semibold"
+                  />
+                  <p className="mt-1 text-[11px] text-stone-500">
+                    Optional. Blank defaults to 0.000 gm.
+                  </p>
+                </div>
+              )}
 
               <div className="flex justify-end gap-2 border-t border-stone-100 pt-4">
                 <button

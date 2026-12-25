@@ -459,9 +459,37 @@ export default function CreateBill() {
       });
       setBillNumber(res.data.data.billNumber);
       if (targetStatus === 'Finalized') {
+        const finalizedBillNumber = res.data.data.billNumber;
+        // Automatically start a fresh new bill for the next customer
+        setItems([]);
+        setExpandedGroups(new Set());
+        setDueDate('');
+        setSettlementType('');
+        setFineWeightInput('');
+        setSummary({
+          todaysRate: '',
+          rate: '',
+          rateCutWeight: '',
+          rateCutAmount: '',
+          fineKasar: '',
+          lessKasar: '',
+          hmRoOtherFine: '',
+          goldBalance: '',
+          amountBalance: '',
+          remarks: '',
+          salesman: '',
+        });
         setLastFine(round3(res.data.data.remainingFine || 0));
+        const nextNumRes = await api.get('/bills/next-number').catch(() => null);
+        if (nextNumRes?.data?.data?.billNumber) {
+          setBillNumber(nextNumRes.data.data.billNumber);
+        }
+        setScanSuccess(
+          `Bill ${finalizedBillNumber} finalized! Ready for next bill (${nextNumRes?.data?.data?.billNumber || 'new'}).`
+        );
+      } else {
+        setScanSuccess(`Bill ${res.data.data.billNumber} saved as ${targetStatus}.`);
       }
-      setScanSuccess(`Bill ${res.data.data.billNumber} saved as ${targetStatus}.`);
     } catch (err) {
       setScanError(err?.response?.data?.message || 'Failed to save bill.');
     } finally {
@@ -519,15 +547,8 @@ export default function CreateBill() {
               <p className="text-xs text-stone-500">Date &amp; Time</p>
               <p className="font-medium text-stone-800">{billDate.split('-').reverse().join('-')} · {billTime}</p>
             </div>
-            <div className="col-span-2">
-              <label className="mb-1 block text-xs font-semibold text-stone-700">Due Date *</label>
-              <input
-                type="date"
-                required
-                value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
-                className="w-full rounded-lg border border-amber-400 px-3 py-1.5 text-sm font-medium focus:outline-none"
-              />
+            <div className="col-span-2 text-xs text-stone-500">
+              Due Date is entered at the end of the bill before finalizing.
             </div>
           </div>
         </div>
@@ -870,6 +891,25 @@ export default function CreateBill() {
               </p>
             )}
           </div>
+        </div>
+      </div>
+
+      {/* FINAL STAGE: Compulsory Due Date before Preview / Finalize */}
+      <div className="rounded-xl border border-amber-300 bg-amber-50/50 p-4 print:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 className="text-sm font-bold text-stone-900">Due Date (Compulsory) *</h2>
+            <p className="text-xs text-stone-600">
+              Select the payment due date manually. It will be highlighted on both printed bill copies.
+            </p>
+          </div>
+          <input
+            type="date"
+            required
+            value={dueDate}
+            onChange={(e) => setDueDate(e.target.value)}
+            className="rounded-lg border border-amber-500 bg-white px-3 py-2 text-sm font-semibold focus:outline-none"
+          />
         </div>
       </div>
 
