@@ -71,22 +71,22 @@ export default function Jewellers() {
       if (filters.source) params.source = filters.source;
       const res = await api.get(`/jewellers/${jId}/transactions`, { params });
       const data = res.data.data || {};
-      const nextCurrentGoldBalance =
-        data.currentGoldBalance !== undefined
-          ? Number(data.currentGoldBalance)
-          : Number(data.outstandingBalance || 0) - Number(data.creditFineBalance || 0);
-      setLedgerBalance(nextCurrentGoldBalance);
-      if (data.creditFineBalance !== undefined) {
-        setLedgerJeweller((prev) =>
-          prev && prev._id === jId
-            ? {
-                ...prev,
-                creditFineBalance: Number(data.creditFineBalance || 0),
-                currentGoldBalance: nextCurrentGoldBalance,
-              }
-            : prev
-        );
-      }
+      const nextOutstanding = Math.max(0, Number(data.outstandingBalance || 0));
+      const nextCredit = Math.max(0, Number(data.creditFineBalance || 0));
+      setLedgerBalance(nextOutstanding);
+      setLedgerJeweller((prev) =>
+        prev && prev._id === jId
+          ? {
+              ...prev,
+              outstandingBalance: nextOutstanding,
+              creditFineBalance: nextCredit,
+              currentGoldBalance:
+                data.currentGoldBalance !== undefined
+                  ? Number(data.currentGoldBalance)
+                  : nextOutstanding - nextCredit,
+            }
+          : prev
+      );
       setLedgerTxns(data.transactions || []);
     } catch (err) {
       setLedgerError(err?.response?.data?.message || 'Failed to load gold balance ledger.');
@@ -317,7 +317,7 @@ export default function Jewellers() {
               <th className="px-4 py-3">Owner Name</th>
               <th className="px-4 py-3">Mobile</th>
               <th className="px-4 py-3">City</th>
-              <th className="px-4 py-3 whitespace-nowrap text-right">Current Gold Balance (g)</th>
+              <th className="px-4 py-3 whitespace-nowrap text-right">Gold Bal. (g)</th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3 text-right">Action</th>
             </tr>
@@ -345,15 +345,23 @@ export default function Jewellers() {
                   <td className="px-4 py-3 text-stone-700">{j.ownerName}</td>
                   <td className="px-4 py-3 text-stone-700">{j.mobile}</td>
                   <td className="px-4 py-3 text-stone-700">{j.city}</td>
-                  <td
-                    className={`px-4 py-3 whitespace-nowrap text-right font-semibold ${
-                      Number(j.currentGoldBalance ?? 0) < 0
-                        ? 'text-emerald-700'
-                        : 'text-amber-800'
-                    }`}
-                  >
-                    {Number(j.currentGoldBalance ?? 0).toFixed(3)}
-                  </td>
+                  {(() => {
+                    const credit = Math.max(0, Number(j.creditFineBalance || 0));
+                    const outstanding = Math.max(
+                      0,
+                      Number(j.outstandingBalance ?? j.currentFineBalance ?? 0)
+                    );
+                    const hasCredit = credit > 0;
+                    return (
+                      <td
+                        className={`px-4 py-3 whitespace-nowrap text-right font-semibold ${
+                          hasCredit ? 'text-emerald-700' : 'text-amber-800'
+                        }`}
+                      >
+                        {hasCredit ? `CREDIT ${credit.toFixed(3)}` : outstanding.toFixed(3)}
+                      </td>
+                    );
+                  })()}
                   <td className="px-4 py-3">
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
@@ -444,21 +452,18 @@ export default function Jewellers() {
 
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
               <div className="flex flex-wrap gap-6">
-                <div>
-                  <p className="text-xs font-semibold uppercase text-amber-800">Current Gold Balance</p>
-                  <p
-                    className={`text-2xl font-bold ${
-                      ledgerBalance < 0 ? 'text-emerald-700' : 'text-amber-900'
-                    }`}
-                  >
-                    {ledgerBalance.toFixed(3)} gm
-                  </p>
-                </div>
-                {Number(ledgerJeweller.creditFineBalance || 0) > 0 && (
+                {Number(ledgerJeweller.creditFineBalance || 0) > 0 ? (
                   <div>
-                    <p className="text-xs font-semibold uppercase text-emerald-800">Available Credit Fine</p>
+                    <p className="text-xs font-semibold uppercase text-emerald-800">Current Credit</p>
                     <p className="text-2xl font-bold text-emerald-700">
-                      {Number(ledgerJeweller.creditFineBalance).toFixed(3)} gm
+                      {Math.max(0, Number(ledgerJeweller.creditFineBalance || 0)).toFixed(3)} gm
+                    </p>
+                  </div>
+                ) : (
+                  <div>
+                    <p className="text-xs font-semibold uppercase text-amber-800">Current Gold Balance</p>
+                    <p className="text-2xl font-bold text-amber-900">
+                      {Math.max(0, Number(ledgerBalance || 0)).toFixed(3)} gm
                     </p>
                   </div>
                 )}
