@@ -39,6 +39,10 @@ export const applyFieldEncryption = (schema, { collection, fields = [] }) => {
     }
   });
 
+  schema.post('save', function decryptAfterSave(doc) {
+    decryptDoc(doc);
+  });
+
   schema.post('init', function decryptOnInit(doc) {
     decryptDoc(doc);
   });
