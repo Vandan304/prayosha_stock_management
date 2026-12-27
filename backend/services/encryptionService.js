@@ -80,12 +80,18 @@ export const decryptField = (value, { aad, keyOverride } = {}) => {
   }
 
   const parts = value.split(':');
-  // Expected: ['enc', 'v1', ivB64, tagB64, ctB64] — NO keyId/kid
-  if (parts.length !== 5 || parts[0] !== 'enc' || parts[1] !== FORMAT_VERSION) {
+  // New format (NO keyId/kid): ['enc', 'v1', ivB64, tagB64, ctB64]
+  // Backward-compat read for any older 6-part record: ['enc', 'v1', kid, ivB64, tagB64, ctB64]
+  if (
+    (parts.length !== 5 && parts.length !== 6) ||
+    parts[0] !== 'enc' ||
+    parts[1] !== FORMAT_VERSION
+  ) {
     throw new Error('Invalid encrypted field envelope format.');
   }
 
-  const [, , ivB64, tagB64, ctB64] = parts;
+  const [ivB64, tagB64, ctB64] =
+    parts.length === 5 ? [parts[2], parts[3], parts[4]] : [parts[3], parts[4], parts[5]];
   const key = keyOverride || loadActiveKey();
 
   const iv = Buffer.from(ivB64, 'base64');
