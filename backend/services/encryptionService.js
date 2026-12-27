@@ -8,70 +8,31 @@ const AUTH_TAG_LENGTH = 16; // 128-bit authentication tag
 const KEY_LENGTH = 32; // 256-bit key
 
 /**
- * Loads the active key ID and keyring from backend-only environment variables.
- * Never hardcode keys or fall back to weak passwords.
- *
- * Supported env vars:
- *   - DATA_ENCRYPTION_KEY_ID: active key version identifier (default: "v1")
- *   - DATA_ENCRYPTION_KEY: base64-encoded 32-byte key (single-key mode / active key)
- *   - DATA_ENCRYPTION_KEYS: optional JSON map of { "<kid>": "<base64-32-byte-key>" }
- *   - BLIND_INDEX_KEY: optional base64-encoded 32-byte key for HMAC-SHA256 blind indexes
+ * Loads the active 256-bit AES key from backend-only environment configuration.
+ * No key ID or key reference is ever stored in MongoDB or encrypted envelopes.
  */
-const loadKeyring = () => {
-  const activeKid = (process.env.DATA_ENCRYPTION_KEY_ID || 'v1').trim();
-  const keyring = new Map();
-
-  if (process.env.DATA_ENCRYPTION_KEYS) {
-    let parsed;
-    try {
-      parsed = JSON.parse(process.env.DATA_ENCRYPTION_KEYS);
-    } catch {
-      throw new Error('DATA_ENCRYPTION_KEYS must be valid JSON mapping key IDs to base64 keys.');
-    }
-    for (const [kid, b64] of Object.entries(parsed)) {
-      const buf = Buffer.from(String(b64), 'base64');
-      if (buf.length !== KEY_LENGTH) {
-        throw new Error(`Encryption key "${kid}" must decode to exactly ${KEY_LENGTH} bytes.`);
-      }
-      keyring.set(kid, buf);
-    }
+const loadActiveKey = () => {
+  const raw = process.env.DATA_ENCRYPTION_KEY;
+  if (!raw || !raw.trim()) {
+    throw new Error('Missing DATA_ENCRYPTION_KEY in backend environment.');
   }
-
-  if (process.env.DATA_ENCRYPTION_KEY) {
-    const buf = Buffer.from(process.env.DATA_ENCRYPTION_KEY.trim(), 'base64');
-    if (buf.length !== KEY_LENGTH) {
-      throw new Error(`DATA_ENCRYPTION_KEY must decode to exactly ${KEY_LENGTH} bytes.`);
-    }
-    if (!keyring.has(activeKid)) {
-      keyring.set(activeKid, buf);
-    }
+  const buf = Buffer.from(raw.trim(), 'base64');
+  if (buf.length !== KEY_LENGTH) {
+    throw new Error(`DATA_ENCRYPTION_KEY must decode to exactly ${KEY_LENGTH} bytes.`);
   }
-
-  if (keyring.size === 0) {
-    throw new Error(
-      'Missing encryption key configuration. Set DATA_ENCRYPTION_KEY or DATA_ENCRYPTION_KEYS in backend environment.'
-    );
-  }
-
-  if (!keyring.has(activeKid)) {
-    throw new Error(`Active key ID "${activeKid}" not found in encryption keyring.`);
-  }
-
-  return { activeKid, keyring };
+  return buf;
 };
 
 const getBlindIndexKey = () => {
-  if (process.env.BLIND_INDEX_KEY) {
+  if (process.env.BLIND_INDEX_KEY && process.env.BLIND_INDEX_KEY.trim()) {
     const buf = Buffer.from(process.env.BLIND_INDEX_KEY.trim(), 'base64');
     if (buf.length !== KEY_LENGTH) {
       throw new Error(`BLIND_INDEX_KEY must decode to exactly ${KEY_LENGTH} bytes.`);
     }
     return buf;
   }
-  const { activeKid, keyring } = loadKeyring();
-  // Domain-separated HKDF derivation if dedicated BLIND_INDEX_KEY is not configured
   return Buffer.from(
-    crypto.hkdfSync('sha256', keyring.get(activeKid), Buffer.alloc(0), 'prayosha-blind-index-v1', KEY_LENGTH)
+    crypto.hkdfSync('sha256', loadActiveKey(), Buffer.alloc(0), 'prayosha-blind-index-v1', KEY_LENGTH)
   );
 };
 
@@ -85,15 +46,15 @@ export const generateEncryptionKey = () => crypto.randomBytes(KEY_LENGTH).toStri
 
 /**
  * Encrypts a single string/scalar value using AES-256-GCM.
- * Returns a versioned envelope string: enc:v1:<kid>:<iv_b64>:<tag_b64>:<ciphertext_b64>
+ * Returns a versioned envelope string with NO key ID:
+ *   enc:v1:<iv_b64>:<tag_b64>:<ciphertext_b64>
  */
 export const encryptField = (value, { aad } = {}) => {
   if (value === null || value === undefined || value === '') return value;
   const plaintext = typeof value === 'string' ? value : String(value);
   if (isEncrypted(plaintext)) return plaintext;
 
-  const { activeKid, keyring } = loadKeyring();
-  const key = keyring.get(activeKid);
+  const key = loadActiveKey();
   const iv = crypto.randomBytes(IV_LENGTH);
 
   const cipher = crypto.createCipheriv(ALGORITHM, key, iv, { authTagLength: AUTH_TAG_LENGTH });
@@ -104,32 +65,28 @@ export const encryptField = (value, { aad } = {}) => {
   const ciphertext = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
   const authTag = cipher.getAuthTag();
 
-  return `${ENVELOPE_PREFIX}${activeKid}:${iv.toString('base64')}:${authTag.toString('base64')}:${ciphertext.toString('base64')}`;
+  return `${ENVELOPE_PREFIX}${iv.toString('base64')}:${authTag.toString('base64')}:${ciphertext.toString('base64')}`;
 };
 
 /**
- * Decrypts a versioned AES-256-GCM envelope string.
- * Fails closed: throws on invalid format, unknown key ID, wrong AAD, or auth tag failure.
+ * Decrypts a versioned AES-256-GCM envelope string (no key ID stored).
+ * Fails closed: throws on invalid format, wrong key, wrong AAD, or auth tag failure.
  * Never returns plaintext on failure.
  */
-export const decryptField = (value, { aad } = {}) => {
+export const decryptField = (value, { aad, keyOverride } = {}) => {
   if (value === null || value === undefined || value === '') return value;
   if (typeof value !== 'string' || !isEncrypted(value)) {
     return value;
   }
 
   const parts = value.split(':');
-  // Expected: ['enc', 'v1', kid, ivB64, tagB64, ctB64]
-  if (parts.length !== 6 || parts[0] !== 'enc' || parts[1] !== FORMAT_VERSION) {
+  // Expected: ['enc', 'v1', ivB64, tagB64, ctB64] — NO keyId/kid
+  if (parts.length !== 5 || parts[0] !== 'enc' || parts[1] !== FORMAT_VERSION) {
     throw new Error('Invalid encrypted field envelope format.');
   }
 
-  const [, , kid, ivB64, tagB64, ctB64] = parts;
-  const { keyring } = loadKeyring();
-  const key = keyring.get(kid);
-  if (!key) {
-    throw new Error(`Decryption key "${kid}" is not available in the keyring.`);
-  }
+  const [, , ivB64, tagB64, ctB64] = parts;
+  const key = keyOverride || loadActiveKey();
 
   const iv = Buffer.from(ivB64, 'base64');
   const authTag = Buffer.from(tagB64, 'base64');
