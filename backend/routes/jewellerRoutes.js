@@ -4,9 +4,10 @@ import { authorizeAdmin, protect } from '../middleware/authMiddleware.js';
 import Jeweller from '../models/Jeweller.js';
 import GoldBalanceTransaction from '../models/GoldBalanceTransaction.js';
 import {
+  attachGoldBalancesToJewellers,
   createIndependentTransaction,
+  getJewellerGoldBalanceSummary,
   getJewellerLedger,
-  getJewellerOutstandingBalance,
   round3,
 } from '../services/goldBalanceService.js';
 
@@ -62,9 +63,11 @@ router.get('/', async (req, res, next) => {
       Jeweller.countDocuments(filter),
     ]);
 
+    const jewellersWithBalance = await attachGoldBalancesToJewellers(jewellers);
+
     return res.status(200).json({
       success: true,
-      data: jewellers,
+      data: jewellersWithBalance,
       pagination: {
         total,
         page: pageNum,
@@ -287,19 +290,13 @@ router.patch('/:id/status', async (req, res, next) => {
   }
 });
 
-// Gold Balance: current authoritative outstanding fine balance & available credit
+// Gold Balance: current authoritative gold balance (outstanding - credit)
 router.get('/:id/gold-balance', async (req, res, next) => {
   try {
-    const [outstandingBalance, jewellerDoc] = await Promise.all([
-      getJewellerOutstandingBalance(req.params.id),
-      Jeweller.findById(req.params.id).select('creditFineBalance'),
-    ]);
+    const summary = await getJewellerGoldBalanceSummary(req.params.id);
     return res.status(200).json({
       success: true,
-      data: {
-        outstandingBalance,
-        creditFineBalance: round3(jewellerDoc?.creditFineBalance || 0),
-      },
+      data: summary,
     });
   } catch (error) {
     return next(error);

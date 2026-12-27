@@ -144,6 +144,90 @@ export const getJewellerOutstandingBalance = async (jewellerId) => {
 };
 
 /**
+ * Computes the authoritative gold balance summary for a jeweller:
+ *   currentGoldBalance = outstandingBalance - creditFineBalance
+ * Positive = outstanding fine, Negative = available Credit Fine, Zero = settled.
+ * Also supports batch computation for Jeweller List so both screens always share
+ * the exact same backend calculation.
+ */
+export const computeCurrentGoldBalance = (outstandingFine, creditFine) => {
+  const cleanOutstanding = round3(Math.max(0, Number(outstandingFine) || 0));
+  const cleanCredit = round3(Math.max(0, Number(creditFine) || 0));
+  const balance = round3(cleanOutstanding - cleanCredit);
+  return Object.is(balance, -0) ? 0 : balance;
+};
+
+export const getJewellerGoldBalanceSummary = async (jewellerId) => {
+  if (!mongoose.Types.ObjectId.isValid(jewellerId)) {
+    throw createError('Invalid Jeweller ID.', 400);
+  }
+  const jId = new mongoose.Types.ObjectId(jewellerId);
+  const jeweller = await Jeweller.findById(jId).select(
+    'openingFineBalance currentFineBalance creditFineBalance'
+  );
+  if (!jeweller) {
+    throw createError('Jeweller not found.', 404);
+  }
+
+  const outstandingBalance = await getJewellerOutstandingBalance(jewellerId);
+  const creditFineBalance = round3(Math.max(0, Number(jeweller.creditFineBalance) || 0));
+  const currentGoldBalance = computeCurrentGoldBalance(outstandingBalance, creditFineBalance);
+
+  return {
+    outstandingBalance,
+    creditFineBalance,
+    currentGoldBalance,
+  };
+};
+
+export const attachGoldBalancesToJewellers = async (jewellers = []) => {
+  if (!Array.isArray(jewellers) || jewellers.length === 0) return [];
+  const ids = jewellers.map((j) => new mongoose.Types.ObjectId(j._id));
+
+  const aggs = await GoldBalanceTransaction.aggregate([
+    { $match: { jeweller: { $in: ids } } },
+    {
+      $group: {
+        _id: '$jeweller',
+        totalFineAdded: { $sum: { $ifNull: ['$fineAdded', 0] } },
+        totalReceivedFine: { $sum: { $ifNull: ['$totalReceivedFine', 0] } },
+        openingCount: {
+          $sum: { $cond: [{ $eq: ['$entryType', 'OPENING'] }, 1, 0] },
+        },
+        txnCount: { $sum: 1 },
+      },
+    },
+  ]);
+
+  const aggMap = new Map(aggs.map((a) => [String(a._id), a]));
+
+  return jewellers.map((j) => {
+    const obj = typeof j.toObject === 'function' ? j.toObject() : { ...j };
+    const agg = aggMap.get(String(obj._id));
+    let outstandingBalance;
+    if (!agg || agg.txnCount === 0) {
+      outstandingBalance = round3(Math.max(0, Number(obj.openingFineBalance) || 0));
+    } else {
+      const hasOpeningTxn = agg.openingCount > 0;
+      const legacyOpening = hasOpeningTxn ? 0 : Number(obj.openingFineBalance || 0);
+      outstandingBalance = round3(
+        Math.max(0, legacyOpening + agg.totalFineAdded - agg.totalReceivedFine)
+      );
+    }
+    const creditFineBalance = round3(Math.max(0, Number(obj.creditFineBalance) || 0));
+    const currentGoldBalance = computeCurrentGoldBalance(outstandingBalance, creditFineBalance);
+
+    return {
+      ...obj,
+      currentFineBalance: outstandingBalance,
+      creditFineBalance,
+      outstandingBalance,
+      currentGoldBalance,
+    };
+  });
+};
+
+/**
  * Returns the jeweller's transaction history (newest first for UI) with optional filters.
  */
 export const getJewellerLedger = async (jewellerId, filters = {}) => {
@@ -172,17 +256,17 @@ export const getJewellerLedger = async (jewellerId, filters = {}) => {
     query.source = filters.source;
   }
 
-  const [transactions, outstandingBalance, jewellerDoc] = await Promise.all([
+  const [transactions, summary] = await Promise.all([
     GoldBalanceTransaction.find(query)
       .sort({ transactionDate: -1, createdAt: -1 })
       .populate('createdBy', 'name email'),
-    getJewellerOutstandingBalance(jewellerId),
-    Jeweller.findById(jId).select('creditFineBalance'),
+    getJewellerGoldBalanceSummary(jewellerId),
   ]);
 
   return {
-    outstandingBalance,
-    creditFineBalance: round3(jewellerDoc?.creditFineBalance || 0),
+    outstandingBalance: summary.outstandingBalance,
+    creditFineBalance: summary.creditFineBalance,
+    currentGoldBalance: summary.currentGoldBalance,
     transactions,
   };
 };
@@ -252,10 +336,13 @@ export const createIndependentTransaction = async (jewellerId, payload = {}, adm
   jeweller.updatedBy = adminId || jeweller.updatedBy;
   await jeweller.save();
 
+  const currentGoldBalance = computeCurrentGoldBalance(balanceAfter, updatedCreditFine);
+
   return {
     transaction: txn,
     outstandingBalance: balanceAfter,
     creditFineBalance: updatedCreditFine,
+    currentGoldBalance,
     fineUsed,
     creditFineGenerated,
   };
