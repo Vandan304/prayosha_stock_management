@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { applyFieldEncryption } from '../services/mongoEncryptionPlugin.js';
 
 const goldBalanceTransactionSchema = new mongoose.Schema(
   {
@@ -87,6 +88,11 @@ goldBalanceTransactionSchema.index(
 );
 
 goldBalanceTransactionSchema.index({ jeweller: 1, transactionDate: 1, createdAt: 1 });
+
+applyFieldEncryption(goldBalanceTransactionSchema, {
+  collection: 'GoldBalanceTransactions',
+  fields: ['referenceNote'],
+});
 
 const GoldBalanceTransaction = mongoose.model(
   'GoldBalanceTransaction',

@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { applyFieldEncryption } from '../services/mongoEncryptionPlugin.js';
 
 const billItemSchema = new mongoose.Schema(
   {
@@ -125,6 +126,11 @@ const billSchema = new mongoose.Schema(
     collection: 'Bills',
   }
 );
+
+applyFieldEncryption(billSchema, {
+  collection: 'Bills',
+  fields: ['remarks'],
+});
 
 const Bill = mongoose.model('Bill', billSchema);
 

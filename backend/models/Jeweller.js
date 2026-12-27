@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { applyFieldEncryption } from '../services/mongoEncryptionPlugin.js';
 
 const jewellerSchema = new mongoose.Schema(
   {
@@ -81,6 +82,11 @@ const jewellerSchema = new mongoose.Schema(
     collection: 'Jewellers',
   }
 );
+
+applyFieldEncryption(jewellerSchema, {
+  collection: 'Jewellers',
+  fields: ['mobile', 'notes'],
+});
 
 const Jeweller = mongoose.model('Jeweller', jewellerSchema);
 
