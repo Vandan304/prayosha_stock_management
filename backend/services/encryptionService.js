@@ -36,8 +36,29 @@ const getBlindIndexKey = () => {
   );
 };
 
-export const isEncrypted = (value) =>
-  typeof value === 'string' && value.startsWith(ENVELOPE_PREFIX);
+export const stripEncPrefix = (value) => {
+  if (typeof value === 'string' && value.startsWith(ENVELOPE_PREFIX)) {
+    return value.slice(ENVELOPE_PREFIX.length);
+  }
+  return value;
+};
+
+const isBase64OfLength = (str, expectedBytes) => {
+  if (typeof str !== 'string' || !str || !/^[A-Za-z0-9+/=]+$/.test(str)) return false;
+  try {
+    return Buffer.from(str, 'base64').length === expectedBytes;
+  } catch {
+    return false;
+  }
+};
+
+export const isEncrypted = (value) => {
+  if (typeof value !== 'string' || !value) return false;
+  if (value.startsWith(ENVELOPE_PREFIX)) return true;
+  const parts = value.split(':');
+  if (parts.length !== 3) return false;
+  return isBase64OfLength(parts[0], IV_LENGTH) && isBase64OfLength(parts[1], AUTH_TAG_LENGTH) && parts[2].length > 0;
+};
 
 /**
  * Generates a new cryptographically secure 256-bit key encoded in base64.
@@ -65,7 +86,7 @@ export const encryptField = (value, { aad } = {}) => {
   const ciphertext = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
   const authTag = cipher.getAuthTag();
 
-  return `${ENVELOPE_PREFIX}${iv.toString('base64')}:${authTag.toString('base64')}:${ciphertext.toString('base64')}`;
+  return `${iv.toString('base64')}:${authTag.toString('base64')}:${ciphertext.toString('base64')}`;
 };
 
 /**
@@ -79,19 +100,16 @@ export const decryptField = (value, { aad, keyOverride } = {}) => {
     return value;
   }
 
-  const parts = value.split(':');
-  // New format (NO keyId/kid): ['enc', 'v1', ivB64, tagB64, ctB64]
-  // Backward-compat read for any older 6-part record: ['enc', 'v1', kid, ivB64, tagB64, ctB64]
-  if (
-    (parts.length !== 5 && parts.length !== 6) ||
-    parts[0] !== 'enc' ||
-    parts[1] !== FORMAT_VERSION
-  ) {
+  const raw = stripEncPrefix(value);
+  const parts = raw.split(':');
+  // New prefix-free format (NO enc:v1:, NO keyId): ['ivB64', 'tagB64', 'ctB64']
+  // Backward-compat read for any older 4-part stripped legacy value: ['kid', 'ivB64', 'tagB64', 'ctB64']
+  if (parts.length !== 3 && parts.length !== 4) {
     throw new Error('Invalid encrypted field envelope format.');
   }
 
   const [ivB64, tagB64, ctB64] =
-    parts.length === 5 ? [parts[2], parts[3], parts[4]] : [parts[3], parts[4], parts[5]];
+    parts.length === 3 ? [parts[0], parts[1], parts[2]] : [parts[1], parts[2], parts[3]];
   const key = keyOverride || loadActiveKey();
 
   const iv = Buffer.from(ivB64, 'base64');

@@ -7,6 +7,7 @@ import {
   decryptField,
   encryptField,
   isEncrypted,
+  stripEncPrefix,
 } from '../services/encryptionService.js';
 
 dotenv.config();
@@ -29,7 +30,15 @@ const migrateCollection = async ({ name, model, fields }) => {
       if (typeof val !== 'string' || val === '') continue;
 
       if (isEncrypted(val)) {
-        alreadyEncrypted += 1;
+        if (val.startsWith('enc:v1:')) {
+          const stripped = stripEncPrefix(val);
+          const aad = `${name}:${String(doc._id)}:${field}`;
+          // Verify stripped value decrypts identically without regenerating ciphertext
+          decryptField(stripped, { aad });
+          setUpdate[field] = stripped;
+        } else {
+          alreadyEncrypted += 1;
+        }
         continue;
       }
 
