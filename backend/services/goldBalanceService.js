@@ -118,28 +118,25 @@ export const getJewellerOutstandingBalance = async (jewellerId) => {
     throw createError('Jeweller not found.', 404);
   }
 
-  const agg = await GoldBalanceTransaction.aggregate([
-    { $match: { jeweller: jId } },
-    {
-      $group: {
-        _id: null,
-        totalFineAdded: { $sum: { $ifNull: ['$fineAdded', 0] } },
-        totalReceivedFine: { $sum: { $ifNull: ['$totalReceivedFine', 0] } },
-        openingCount: {
-          $sum: { $cond: [{ $eq: ['$entryType', 'OPENING'] }, 1, 0] },
-        },
-        txnCount: { $sum: 1 },
-      },
-    },
-  ]);
+  const txns = await GoldBalanceTransaction.find({ jeweller: jId }).select(
+    'entryType fineAdded totalReceivedFine'
+  );
 
-  if (!agg[0] || agg[0].txnCount === 0) {
-    return round3(jeweller.openingFineBalance || 0);
+  if (!txns || txns.length === 0) {
+    return round3(Number(jeweller.openingFineBalance) || 0);
   }
 
-  const hasOpeningTxn = agg[0].openingCount > 0;
+  let totalFineAdded = 0;
+  let totalReceivedFine = 0;
+  let hasOpeningTxn = false;
+  for (const t of txns) {
+    if (t.entryType === 'OPENING') hasOpeningTxn = true;
+    totalFineAdded += Number(t.fineAdded) || 0;
+    totalReceivedFine += Number(t.totalReceivedFine) || 0;
+  }
+
   const legacyOpening = hasOpeningTxn ? 0 : Number(jeweller.openingFineBalance || 0);
-  const balance = round3(legacyOpening + agg[0].totalFineAdded - agg[0].totalReceivedFine);
+  const balance = round3(legacyOpening + totalFineAdded - totalReceivedFine);
   return Math.max(0, balance);
 };
 
@@ -184,22 +181,22 @@ export const attachGoldBalancesToJewellers = async (jewellers = []) => {
   if (!Array.isArray(jewellers) || jewellers.length === 0) return [];
   const ids = jewellers.map((j) => new mongoose.Types.ObjectId(j._id));
 
-  const aggs = await GoldBalanceTransaction.aggregate([
-    { $match: { jeweller: { $in: ids } } },
-    {
-      $group: {
-        _id: '$jeweller',
-        totalFineAdded: { $sum: { $ifNull: ['$fineAdded', 0] } },
-        totalReceivedFine: { $sum: { $ifNull: ['$totalReceivedFine', 0] } },
-        openingCount: {
-          $sum: { $cond: [{ $eq: ['$entryType', 'OPENING'] }, 1, 0] },
-        },
-        txnCount: { $sum: 1 },
-      },
-    },
-  ]);
+  const txns = await GoldBalanceTransaction.find({ jeweller: { $in: ids } }).select(
+    'jeweller entryType fineAdded totalReceivedFine'
+  );
 
-  const aggMap = new Map(aggs.map((a) => [String(a._id), a]));
+  const aggMap = new Map();
+  for (const t of txns) {
+    const key = String(t.jeweller);
+    if (!aggMap.has(key)) {
+      aggMap.set(key, { totalFineAdded: 0, totalReceivedFine: 0, hasOpeningTxn: false, txnCount: 0 });
+    }
+    const entry = aggMap.get(key);
+    entry.txnCount += 1;
+    if (t.entryType === 'OPENING') entry.hasOpeningTxn = true;
+    entry.totalFineAdded += Number(t.fineAdded) || 0;
+    entry.totalReceivedFine += Number(t.totalReceivedFine) || 0;
+  }
 
   return jewellers.map((j) => {
     const obj = typeof j.toObject === 'function' ? j.toObject() : { ...j };
@@ -208,8 +205,7 @@ export const attachGoldBalancesToJewellers = async (jewellers = []) => {
     if (!agg || agg.txnCount === 0) {
       outstandingBalance = round3(Math.max(0, Number(obj.openingFineBalance) || 0));
     } else {
-      const hasOpeningTxn = agg.openingCount > 0;
-      const legacyOpening = hasOpeningTxn ? 0 : Number(obj.openingFineBalance || 0);
+      const legacyOpening = agg.hasOpeningTxn ? 0 : Number(obj.openingFineBalance || 0);
       outstandingBalance = round3(
         Math.max(0, legacyOpening + agg.totalFineAdded - agg.totalReceivedFine)
       );
