@@ -36,11 +36,11 @@ const jewellerSchema = new mongoose.Schema(
       },
     ],
     allowedTouches: {
-      type: [Number],
+      type: mongoose.Schema.Types.Mixed,
       default: [],
     },
     defaultTouch: {
-      type: Number,
+      type: mongoose.Schema.Types.Mixed,
       default: null,
     },
     status: {
@@ -50,16 +50,16 @@ const jewellerSchema = new mongoose.Schema(
       index: true,
     },
     openingFineBalance: {
-      type: Number,
+      type: mongoose.Schema.Types.Mixed,
       default: 0,
       immutable: true,
     },
     currentFineBalance: {
-      type: Number,
+      type: mongoose.Schema.Types.Mixed,
       default: 0,
     },
     creditFineBalance: {
-      type: Number,
+      type: mongoose.Schema.Types.Mixed,
       default: 0,
     },
     notes: {
@@ -85,7 +85,18 @@ const jewellerSchema = new mongoose.Schema(
 
 applyFieldEncryption(jewellerSchema, {
   collection: 'Jewellers',
-  fields: ['mobile', 'notes'],
+  fields: [
+    'jewellerName',
+    'ownerName',
+    'mobile',
+    'city',
+    'allowedTouches',
+    'defaultTouch',
+    'openingFineBalance',
+    'currentFineBalance',
+    'creditFineBalance',
+    'notes',
+  ],
 });
 
 const Jeweller = mongoose.model('Jeweller', jewellerSchema);

@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { applyFieldEncryption } from '../services/mongoEncryptionPlugin.js';
 
 export const ALLOWED_PURITIES = ['18K', '19K', '20K', '21K', '22K', '23K'];
 export const ALLOWED_JEWELLERY_TYPES = ['Plain Gold', 'Plain Casting', 'Diamond Casting'];
@@ -40,17 +41,11 @@ const itemSchema = new mongoose.Schema(
     categoryPrefixSnapshot: {
       type: String,
       required: true,
-      uppercase: true,
       trim: true,
     },
     jewelleryType: {
       type: String,
-      enum: {
-        values: ALLOWED_JEWELLERY_TYPES,
-        message: `Jewellery Type must be one of: ${ALLOWED_JEWELLERY_TYPES.join(', ')}`,
-      },
       required: [true, 'Jewellery Type is required'],
-      index: true,
     },
     size: {
       type: String,
@@ -59,40 +54,33 @@ const itemSchema = new mongoose.Schema(
       maxlength: [50, 'Size cannot exceed 50 characters'],
     },
 
-    // Weight (grams, 3 decimal places)
+    // Weight (grams, 3 decimal places — stored encrypted, decrypted as Number)
     grossWeight: {
-      type: Number,
+      type: mongoose.Schema.Types.Mixed,
       required: [true, 'Gross weight is required'],
-      min: [0.001, 'Gross weight must be greater than zero'],
       set: roundWeight,
     },
     netWeight: {
-      type: Number,
+      type: mongoose.Schema.Types.Mixed,
       required: [true, 'Net weight is required'],
-      min: [0.001, 'Net weight must be greater than zero'],
       set: roundWeight,
     },
 
-    // Purity
+    // Purity (stored encrypted)
     purity: {
       type: String,
       required: [true, 'Purity is required'],
-      enum: {
-        values: ALLOWED_PURITIES,
-        message: `Purity must be one of: ${ALLOWED_PURITIES.join(', ')}`,
-      },
     },
     is916: {
-      type: Boolean,
+      type: mongoose.Schema.Types.Mixed,
       required: true,
       default: false,
     },
 
-    // Optional price
+    // Optional price (stored encrypted, decrypted as Number or null)
     rsPrice: {
-      type: Number,
+      type: mongoose.Schema.Types.Mixed,
       default: null,
-      min: [0, 'RS Price cannot be negative'],
     },
 
     // Stock
@@ -142,6 +130,23 @@ const itemSchema = new mongoose.Schema(
 );
 
 itemSchema.index({ objectName: 'text' });
+
+applyFieldEncryption(itemSchema, {
+  collection: 'Items',
+  fields: [
+    'objectName',
+    'categoryNameSnapshot',
+    'categoryPrefixSnapshot',
+    'jewelleryType',
+    'size',
+    'grossWeight',
+    'netWeight',
+    'purity',
+    'is916',
+    'rsPrice',
+    'notes',
+  ],
+});
 
 const Item = mongoose.model('Item', itemSchema);
 
