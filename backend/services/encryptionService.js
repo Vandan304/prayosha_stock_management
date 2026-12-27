@@ -218,3 +218,59 @@ export const rotateEncryptedField = (value, options = {}) => {
   const plaintext = decryptField(value, options);
   return encryptField(plaintext, options);
 };
+
+/**
+ * Type-preserving encryption for strings, numbers, booleans, Dates, arrays, and nested objects.
+ * Stores type metadata inside the authenticated AES-256-GCM ciphertext so decrypted values
+ * always return with their exact original JavaScript data type.
+ */
+export const encryptTypedValue = (value, options = {}) => {
+  if (value === null || value === undefined) return value;
+  if (isEncrypted(value)) return value;
+
+  let payload;
+  if (value instanceof Date) {
+    payload = { __t: 'date', v: value.toISOString() };
+  } else if (typeof value === 'number') {
+    if (!Number.isFinite(value)) throw new Error('Cannot encrypt non-finite number.');
+    payload = { __t: 'number', v: value };
+  } else if (typeof value === 'boolean') {
+    payload = { __t: 'boolean', v: value };
+  } else if (typeof value === 'string') {
+    payload = { __t: 'string', v: value };
+  } else {
+    payload = { __t: 'json', v: value };
+  }
+
+  return encryptField(JSON.stringify(payload), options);
+};
+
+/**
+ * Decrypts a value encrypted with encryptTypedValue and restores its original JS data type.
+ */
+export const decryptTypedValue = (value, options = {}) => {
+  if (value === null || value === undefined || value === '') return value;
+  if (!isEncrypted(value)) return value;
+
+  const raw = decryptField(value, options);
+  const parsed = JSON.parse(raw);
+
+  if (parsed && typeof parsed === 'object' && '__t' in parsed && 'v' in parsed) {
+    switch (parsed.__t) {
+      case 'date':
+        return new Date(parsed.v);
+      case 'number':
+        return Number(parsed.v);
+      case 'boolean':
+        return Boolean(parsed.v);
+      case 'string':
+        return String(parsed.v);
+      case 'json':
+        return parsed.v;
+      default:
+        return parsed.v;
+    }
+  }
+  return parsed;
+};
+
