@@ -3,15 +3,27 @@ import { useNavigate } from 'react-router-dom';
 import { CheckCircle2, Printer, PlusCircle, AlertCircle } from 'lucide-react';
 import { fetchCategories } from '../../services/categoryService';
 import { createItem } from '../../services/itemService';
+import api from '../../services/api';
 
 const PURITIES = ['18K', '19K', '20K', '21K', '22K', '23K'];
-const JEWELLERY_TYPES = ['Plain Gold', 'Plain Casting', 'Diamond Casting'];
+const DEFAULT_JEWELLERY_TYPES = ['Plain Gold', 'Plain Casting', 'Diamond Casting'];
 const isPendalButtiName = (name) =>
   /pendal.*butti|pandal.*butti/i.test(String(name || '').trim());
 
 export default function AddItem() {
   const navigate = useNavigate();
   const [categories, setCategories] = useState([]);
+  const [jewelleryTypes, setJewelleryTypes] = useState(DEFAULT_JEWELLERY_TYPES);
+
+  useEffect(() => {
+    api
+      .get('/jewellery-types/active')
+      .then((res) => {
+        const names = (res.data?.data || []).map((t) => t.name).filter(Boolean);
+        if (names.length > 0) setJewelleryTypes(names);
+      })
+      .catch(() => {});
+  }, []);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [createdItem, setCreatedItem] = useState(null);
@@ -306,7 +318,7 @@ export default function AddItem() {
               className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-amber-600 focus:outline-none"
             >
               <option value="">Select Jewellery Type</option>
-              {JEWELLERY_TYPES.map((t) => (
+              {jewelleryTypes.map((t) => (
                 <option key={t} value={t}>{t}</option>
               ))}
             </select>
