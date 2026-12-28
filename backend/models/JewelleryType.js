@@ -68,7 +68,7 @@ export const ensureDefaultJewelleryTypes = async () => {
         !existing.isProtected ||
         !existing.isActive ||
         isEncrypted(existing.name) ||
-        normalizeTypeName(existing.name) !== normalizedName;
+        existing.name !== name;
       if (needsRepair) {
         existing.name = name;
         existing.normalizedName = normalizedName;
