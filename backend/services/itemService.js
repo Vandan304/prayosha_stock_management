@@ -84,12 +84,12 @@ const validatePendalButtiWeights = (payload) => {
 };
 
 const validateJewelleryType = (value) => {
-  const clean = typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
-  if (!clean) {
-    throw createError('Jewellery Type is required.', 400);
-  }
-  if (clean.length > 100) {
-    throw createError('Jewellery Type cannot exceed 100 characters.', 400);
+  const clean = typeof value === 'string' ? value.trim() : '';
+  if (!ALLOWED_JEWELLERY_TYPES.includes(clean)) {
+    throw createError(
+      `Jewellery Type is required and must be one of: ${ALLOWED_JEWELLERY_TYPES.join(', ')}.`,
+      400
+    );
   }
   return clean;
 };

@@ -10,7 +10,6 @@ import AddItem from './pages/admin/AddItem';
 import ItemDetails from './pages/admin/ItemDetails';
 import EditItem from './pages/admin/EditItem';
 import Categories from './pages/admin/Categories';
-import JewelleryTypes from './pages/admin/JewelleryTypes';
 import AdminQRScannerPage from './pages/admin/QRScanner';
 import LabelPrinting from './pages/admin/LabelPrinting';
 import Reports from './pages/admin/Reports';
@@ -41,7 +40,6 @@ function App() {
             <Route path="items/:id" element={<ItemDetails />} />
             <Route path="items/:id/edit" element={<EditItem />} />
             <Route path="categories" element={<Categories />} />
-            <Route path="jewellery-types" element={<JewelleryTypes />} />
             <Route path="scan" element={<AdminQRScannerPage />} />
             <Route path="labels" element={<LabelPrinting />} />
             <Route path="reports" element={<Reports />} />

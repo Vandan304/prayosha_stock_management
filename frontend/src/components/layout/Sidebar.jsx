@@ -31,7 +31,6 @@ const NAV_ITEMS = [
   { to: '/admin/purchases', label: 'Purchases', icon: Receipt },
   { to: '/admin/movements', label: 'Stock Movements', icon: ArrowLeftRight },
   { to: '/admin/categories', label: 'Categories', icon: Tags },
-  { to: '/admin/jewellery-types', label: 'Jewellery Types', icon: Gem },
   { to: '/admin/scan', label: 'QR Scanner', icon: QrCode },
   { to: '/admin/labels', label: 'Label Printing', icon: Printer },
   { to: '/admin/reports', label: 'Reports', icon: BarChart3 },
