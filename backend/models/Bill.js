@@ -24,7 +24,7 @@ const billItemSchema = new mongoose.Schema(
     amount: { type: Number, default: 0 },
     component: {
       type: String,
-      enum: ['', 'PENDAL', 'BUTTI'],
+      enum: ['', 'PENDAL', 'BUTTI', 'BOTH'],
       default: '',
     },
   },

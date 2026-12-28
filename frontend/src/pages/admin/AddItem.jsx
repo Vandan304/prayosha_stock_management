@@ -6,7 +6,8 @@ import { createItem } from '../../services/itemService';
 
 const PURITIES = ['18K', '19K', '20K', '21K', '22K', '23K'];
 const JEWELLERY_TYPES = ['Plain Gold', 'Plain Casting', 'Diamond Casting'];
-const isPendalButtiName = (name) => String(name || '').trim().toLowerCase() === 'pendal butti';
+const isPendalButtiName = (name) =>
+  /pendal.*butti|pandal.*butti/i.test(String(name || '').trim());
 
 export default function AddItem() {
   const navigate = useNavigate();

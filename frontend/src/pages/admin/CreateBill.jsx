@@ -204,25 +204,33 @@ export default function CreateBill() {
     setScanError('');
     setScanSuccess('');
 
-    const compUpper = component === 'BUTTI' ? 'BUTTI' : 'PENDAL';
-    const compStatus =
-      compUpper === 'PENDAL'
-        ? scannedItem.pendalStatus || 'AVAILABLE'
-        : scannedItem.buttiStatus || 'AVAILABLE';
+    const compUpper =
+      component === 'BOTH' ? 'BOTH' : component === 'BUTTI' ? 'BUTTI' : 'PENDAL';
+    const pStatus = scannedItem.pendalStatus || 'AVAILABLE';
+    const bStatus = scannedItem.buttiStatus || 'AVAILABLE';
 
-    if (compStatus === 'SOLD') {
+    if (compUpper === 'BOTH' && (pStatus === 'SOLD' || bStatus === 'SOLD')) {
+      setScanError('One or both components have already been sold.');
+      setPendingPBItem(null);
+      return;
+    }
+    if (compUpper === 'PENDAL' && pStatus === 'SOLD') {
+      setScanError('This component has already been sold and cannot be added to another bill.');
+      setPendingPBItem(null);
+      return;
+    }
+    if (compUpper === 'BUTTI' && bStatus === 'SOLD') {
       setScanError('This component has already been sold and cannot be added to another bill.');
       setPendingPBItem(null);
       return;
     }
 
-    if (
-      items.some(
-        (it) =>
-          (it.objectId === scannedItem.objectId || it.item === scannedItem.id) &&
-          it.component === compUpper
-      )
-    ) {
+    const alreadyInBill = items.some((it) => {
+      if (it.objectId !== scannedItem.objectId && it.item !== scannedItem.id) return false;
+      if (compUpper === 'BOTH') return true;
+      return it.component === compUpper || it.component === 'BOTH';
+    });
+    if (alreadyInBill) {
       setScanError(`${compUpper} of ${scannedItem.objectId} is already added to this bill.`);
       setPendingPBItem(null);
       return;
@@ -231,10 +239,18 @@ export default function CreateBill() {
     const purity = String(scannedItem.purity || '').trim().toUpperCase();
     const touch = getBasePurityValue(purity);
     const grossWeight = round3(
-      compUpper === 'PENDAL' ? scannedItem.pendalGrossWeight : scannedItem.buttiGrossWeight
+      compUpper === 'BOTH'
+        ? Number(scannedItem.pendalGrossWeight || 0) + Number(scannedItem.buttiGrossWeight || 0)
+        : compUpper === 'PENDAL'
+          ? scannedItem.pendalGrossWeight
+          : scannedItem.buttiGrossWeight
     );
     const netWeight = round3(
-      compUpper === 'PENDAL' ? scannedItem.pendalNetWeight : scannedItem.buttiNetWeight
+      compUpper === 'BOTH'
+        ? Number(scannedItem.pendalNetWeight || 0) + Number(scannedItem.buttiNetWeight || 0)
+        : compUpper === 'PENDAL'
+          ? scannedItem.pendalNetWeight
+          : scannedItem.buttiNetWeight
     );
     const lessWeight = round3(Math.max(0, grossWeight - netWeight));
     const fineWeight = computeFine(netWeight, touch, 0);
@@ -263,7 +279,7 @@ export default function CreateBill() {
 
     setItems((prev) => [...prev, newRow]);
     setScanSuccess(
-      `Added ${scannedItem.objectId} — ONLY ${compUpper} (${grossWeight.toFixed(3)} g Gross / ${netWeight.toFixed(3)} g Net · ${purity}) — enter Wst.`
+      `Added ${scannedItem.objectId} — ${compUpper === 'BOTH' ? 'BOTH (PENDAL + BUTTI)' : `ONLY ${compUpper}`} (${grossWeight.toFixed(3)} g Gross / ${netWeight.toFixed(3)} g Net · ${purity}) — enter Wst.`
     );
     setPendingPBItem(null);
   };
@@ -1200,6 +1216,16 @@ export default function CreateBill() {
             </div>
 
             <div className="mt-5 flex flex-wrap justify-end gap-2">
+              {(pendingPBItem.pendalStatus || 'AVAILABLE') !== 'SOLD' &&
+                (pendingPBItem.buttiStatus || 'AVAILABLE') !== 'SOLD' && (
+                  <button
+                    type="button"
+                    onClick={() => handleSelectPBComponent('BOTH')}
+                    className="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white hover:bg-emerald-800"
+                  >
+                    Both
+                  </button>
+                )}
               {(pendingPBItem.pendalStatus || 'AVAILABLE') !== 'SOLD' && (
                 <button
                   type="button"

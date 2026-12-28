@@ -86,29 +86,56 @@ const buildBillItemsAndTotals = async (rawItems = []) => {
     let netWeight;
 
     if (isPB) {
-      if (component !== 'PENDAL' && component !== 'BUTTI') {
+      if (component !== 'PENDAL' && component !== 'BUTTI' && component !== 'BOTH') {
         const err = new Error(
-          `Please select either PENDAL or BUTTI for item ${dbItem.objectId}.`
+          `Please select PENDAL, BUTTI, or BOTH for item ${dbItem.objectId}.`
         );
         err.statusCode = 400;
         throw err;
       }
-      const dedupeKey = `${dbItem._id}:${component}`;
-      if (seenItemComponents.has(dedupeKey)) {
-        const err = new Error(
-          `Duplicate component: ${component} of ${dbItem.objectId} cannot be added twice in the same bill.`
-        );
-        err.statusCode = 409;
-        throw err;
-      }
-      seenItemComponents.add(dedupeKey);
 
-      if (component === 'PENDAL') {
-        grossWeight = round3(dbItem.pendalGrossWeight);
-        netWeight = round3(dbItem.pendalNetWeight);
+      if (component === 'BOTH') {
+        const keyBoth = `${dbItem._id}:BOTH`;
+        const keyP = `${dbItem._id}:PENDAL`;
+        const keyB = `${dbItem._id}:BUTTI`;
+        if (
+          seenItemComponents.has(keyBoth) ||
+          seenItemComponents.has(keyP) ||
+          seenItemComponents.has(keyB)
+        ) {
+          const err = new Error(
+            `Duplicate component: ${dbItem.objectId} is already added to this bill.`
+          );
+          err.statusCode = 409;
+          throw err;
+        }
+        seenItemComponents.add(keyBoth);
+        seenItemComponents.add(keyP);
+        seenItemComponents.add(keyB);
+        grossWeight = round3(
+          Number(dbItem.pendalGrossWeight || 0) + Number(dbItem.buttiGrossWeight || 0)
+        );
+        netWeight = round3(
+          Number(dbItem.pendalNetWeight || 0) + Number(dbItem.buttiNetWeight || 0)
+        );
       } else {
-        grossWeight = round3(dbItem.buttiGrossWeight);
-        netWeight = round3(dbItem.buttiNetWeight);
+        const dedupeKey = `${dbItem._id}:${component}`;
+        if (seenItemComponents.has(dedupeKey) || seenItemComponents.has(`${dbItem._id}:BOTH`)) {
+          const err = new Error(
+            `Duplicate component: ${component} of ${dbItem.objectId} cannot be added twice in the same bill.`
+          );
+          err.statusCode = 409;
+          throw err;
+        }
+        seenItemComponents.add(dedupeKey);
+
+        if (component === 'PENDAL') {
+          grossWeight = round3(dbItem.pendalGrossWeight);
+          netWeight = round3(dbItem.pendalNetWeight);
+        } else {
+          grossWeight = round3(dbItem.buttiGrossWeight);
+          netWeight = round3(dbItem.buttiNetWeight);
+        }
       }
     } else {
       const dedupeKey = `${dbItem._id}:FULL`;
@@ -413,8 +440,8 @@ router.post('/', async (req, res, next) => {
         for (const u of updatedComponents) {
           const doc = await Item.findById(u.id);
           if (!doc) continue;
-          if (u.component === 'PENDAL') doc.pendalStatus = 'AVAILABLE';
-          if (u.component === 'BUTTI') doc.buttiStatus = 'AVAILABLE';
+          if (u.component === 'PENDAL' || u.component === 'BOTH') doc.pendalStatus = 'AVAILABLE';
+          if (u.component === 'BUTTI' || u.component === 'BOTH') doc.buttiStatus = 'AVAILABLE';
           doc.status = 'Available';
           doc.updatedBy = req.admin.id;
           await doc.save();
@@ -428,7 +455,11 @@ router.post('/', async (req, res, next) => {
       };
 
       for (const billItem of calculated.items) {
-        if (billItem.component === 'PENDAL' || billItem.component === 'BUTTI') {
+        if (
+          billItem.component === 'PENDAL' ||
+          billItem.component === 'BUTTI' ||
+          billItem.component === 'BOTH'
+        ) {
           const doc = await Item.findById(billItem.item);
           if (!doc || !doc.isPendalButti) {
             await rollback();
@@ -437,32 +468,51 @@ router.post('/', async (req, res, next) => {
               message: `Pendal Butti item ${billItem.objectId} not found.`,
             });
           }
-          const currentCompStatus =
-            billItem.component === 'PENDAL'
-              ? doc.pendalStatus || 'AVAILABLE'
-              : doc.buttiStatus || 'AVAILABLE';
-          if (currentCompStatus === 'SOLD') {
-            await rollback();
-            return res.status(409).json({
-              success: false,
-              message: 'This component has already been sold and cannot be added to another bill.',
-              item: {
-                objectId: doc.objectId,
-                objectName: doc.objectName,
-                component: billItem.component,
-                status: 'SOLD',
-              },
-            });
-          }
-          if (billItem.component === 'PENDAL') {
+          const pStatus = doc.pendalStatus || 'AVAILABLE';
+          const bStatus = doc.buttiStatus || 'AVAILABLE';
+
+          if (billItem.component === 'BOTH') {
+            if (pStatus === 'SOLD' || bStatus === 'SOLD') {
+              await rollback();
+              return res.status(409).json({
+                success: false,
+                message: 'One or both components have already been sold and cannot be sold together.',
+                item: {
+                  objectId: doc.objectId,
+                  objectName: doc.objectName,
+                  component: 'BOTH',
+                  status: 'SOLD',
+                },
+              });
+            }
             doc.pendalStatus = 'SOLD';
-          } else {
             doc.buttiStatus = 'SOLD';
+            doc.status = 'Sold';
+          } else {
+            const currentCompStatus = billItem.component === 'PENDAL' ? pStatus : bStatus;
+            if (currentCompStatus === 'SOLD') {
+              await rollback();
+              return res.status(409).json({
+                success: false,
+                message: 'This component has already been sold and cannot be added to another bill.',
+                item: {
+                  objectId: doc.objectId,
+                  objectName: doc.objectName,
+                  component: billItem.component,
+                  status: 'SOLD',
+                },
+              });
+            }
+            if (billItem.component === 'PENDAL') {
+              doc.pendalStatus = 'SOLD';
+            } else {
+              doc.buttiStatus = 'SOLD';
+            }
+            const bothSold =
+              (doc.pendalStatus || 'AVAILABLE') === 'SOLD' &&
+              (doc.buttiStatus || 'AVAILABLE') === 'SOLD';
+            doc.status = bothSold ? 'Sold' : 'Available';
           }
-          const bothSold =
-            (doc.pendalStatus || 'AVAILABLE') === 'SOLD' &&
-            (doc.buttiStatus || 'AVAILABLE') === 'SOLD';
-          doc.status = bothSold ? 'Sold' : 'Available';
           doc.updatedBy = req.admin.id;
           await doc.save();
           updatedComponents.push({ id: doc._id, component: billItem.component });

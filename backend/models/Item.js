@@ -7,7 +7,7 @@ export const ALLOWED_STATUSES = ['Available', 'Sold', 'Archived', 'Under Inspect
 export const ALLOWED_COMPONENT_STATUSES = ['AVAILABLE', 'SOLD'];
 
 export const isPendalButtiCategory = (categoryName) =>
-  String(categoryName || '').trim().toLowerCase() === 'pendal butti';
+  /pendal.*butti|pandal.*butti/i.test(String(categoryName || '').trim());
 
 const roundWeight = (value) => {
   if (typeof value !== 'number' || Number.isNaN(value)) return value;
