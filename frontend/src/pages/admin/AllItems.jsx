@@ -17,6 +17,7 @@ import {
   updateItemStatus,
 } from '../../services/itemService';
 import ConfirmDialog from '../../components/ConfirmDialog';
+import api from '../../services/api';
 
 const PURITIES = ['18K', '19K', '20K', '21K', '22K', '23K'];
 const STATUSES = ['Available', 'Sold', 'Archived'];
@@ -30,6 +31,30 @@ export default function AllItems() {
   const [error, setError] = useState('');
   const [archiveTarget, setArchiveTarget] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [returnTarget, setReturnTarget] = useState(null);
+  const [returning, setReturning] = useState(false);
+
+  const handleConfirmReturn = async () => {
+    if (!returnTarget) return;
+    setReturning(true);
+    setError('');
+    try {
+      const res = await api.post(`/items/${returnTarget.item._id}/return-component`, {
+        component: returnTarget.component,
+        reason: 'Returned from All Jewellery Stock page',
+      });
+      const updated = res.data?.data;
+      if (updated) {
+        setItems((prev) => prev.map((it) => (it._id === updated._id ? updated : it)));
+      }
+      setReturnTarget(null);
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Failed to return component.');
+      setReturnTarget(null);
+    } finally {
+      setReturning(false);
+    }
+  };
 
   const [filters, setFilters] = useState({
     q: '',
@@ -253,16 +278,77 @@ export default function AllItems() {
                     <td className="px-4 py-3">{Number(item.netWeight).toFixed(3)}</td>
                     <td className="px-4 py-3">{item.purity}</td>
                     <td className="px-4 py-3">
-                      <select
-                        value={item.status}
-                        disabled={item.status === 'Archived'}
-                        onChange={(e) => handleStatusChange(item._id, e.target.value)}
-                        className="rounded border border-stone-200 bg-white px-2 py-1 text-xs font-medium disabled:opacity-60"
-                      >
-                        <option value="Available">Available</option>
-                        <option value="Sold">Sold</option>
-                        {item.status === 'Archived' && <option value="Archived">Archived</option>}
-                      </select>
+                      {item.isPendalButti ? (
+                        (() => {
+                          const pStatus = item.pendalStatus || 'AVAILABLE';
+                          const bStatus = item.buttiStatus || 'AVAILABLE';
+                          const pSold = pStatus === 'SOLD';
+                          const bSold = bStatus === 'SOLD';
+                          const overall =
+                            pSold && bSold
+                              ? 'SOLD'
+                              : pSold || bSold
+                                ? 'PARTIALLY SOLD'
+                                : 'AVAILABLE';
+                          return (
+                            <div className="space-y-1.5 min-w-[155px]">
+                              <div className="flex flex-wrap items-center gap-1">
+                                <span
+                                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                    pSold
+                                      ? 'bg-red-100 text-red-700'
+                                      : 'bg-emerald-100 text-emerald-700'
+                                  }`}
+                                >
+                                  Pendal: {pStatus}
+                                </span>
+                                <span
+                                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                    bSold
+                                      ? 'bg-red-100 text-red-700'
+                                      : 'bg-emerald-100 text-emerald-700'
+                                  }`}
+                                >
+                                  Butti: {bStatus}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-[10px] font-semibold text-stone-500">
+                                  {overall}
+                                </span>
+                                {(pSold || bSold) && (
+                                  <select
+                                    value=""
+                                    disabled={returning}
+                                    onChange={(e) => {
+                                      const comp = e.target.value;
+                                      if (!comp) return;
+                                      setReturnTarget({ item, component: comp });
+                                    }}
+                                    className="rounded border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800"
+                                  >
+                                    <option value="">Return...</option>
+                                    {pSold && <option value="PENDAL">RETURN PENDAL</option>}
+                                    {bSold && <option value="BUTTI">RETURN BUTTI</option>}
+                                    {pSold && bSold && <option value="BOTH">RETURN BOTH</option>}
+                                  </select>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })()
+                      ) : (
+                        <select
+                          value={item.status}
+                          disabled={item.status === 'Archived'}
+                          onChange={(e) => handleStatusChange(item._id, e.target.value)}
+                          className="rounded border border-stone-200 bg-white px-2 py-1 text-xs font-medium disabled:opacity-60"
+                        >
+                          <option value="Available">Available</option>
+                          <option value="Sold">Sold</option>
+                          {item.status === 'Archived' && <option value="Archived">Archived</option>}
+                        </select>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-xs text-stone-500">
                       {new Date(item.createdAt).toLocaleDateString()}
@@ -369,6 +455,19 @@ export default function AllItems() {
         confirmLabel="Permanently Delete"
         onConfirm={handleDeleteConfirm}
         onCancel={() => setDeleteTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(returnTarget)}
+        title="Confirm Component Return"
+        message={
+          returnTarget
+            ? `Object ID: ${returnTarget.item.objectId} | Selected Component: ${returnTarget.component} | Current Status: SOLD | New Status: AVAILABLE. Only the selected component will be restored.`
+            : ''
+        }
+        confirmLabel={returning ? 'Restoring...' : 'Confirm Return'}
+        onConfirm={handleConfirmReturn}
+        onCancel={() => setReturnTarget(null)}
       />
     </div>
   );
