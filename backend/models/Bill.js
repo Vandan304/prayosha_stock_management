@@ -66,6 +66,8 @@ const billSchema = new mongoose.Schema(
     totalNetWeight: { type: mongoose.Schema.Types.Mixed, default: 0 },
     totalFine22K: { type: mongoose.Schema.Types.Mixed, default: 0 },
     totalFine18K: { type: mongoose.Schema.Types.Mixed, default: 0 },
+    chuniEntries: { type: mongoose.Schema.Types.Mixed, default: [] },
+    chuniFine: { type: mongoose.Schema.Types.Mixed, default: 0 },
     totalFineWeight: { type: mongoose.Schema.Types.Mixed, default: 0 },
     summary22K: {
       itemCount: { type: Number, default: 0 },
@@ -142,6 +144,8 @@ applyFieldEncryption(billSchema, {
     'totalNetWeight',
     'totalFine22K',
     'totalFine18K',
+    'chuniEntries',
+    'chuniFine',
     'totalFineWeight',
     'totalAmount',
     'fineWeight',

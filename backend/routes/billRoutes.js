@@ -66,6 +66,40 @@ const emptyGroup = () => ({
   totalFineWeight: 0,
 });
 
+const computeChuniEntries = (rawEntries = []) => {
+  if (!Array.isArray(rawEntries) || rawEntries.length === 0) {
+    return { chuniEntries: [], chuniFine: 0 };
+  }
+  const chuniEntries = [];
+  let totalChuniFine = 0;
+  for (let i = 0; i < rawEntries.length; i += 1) {
+    const entry = rawEntries[i];
+    const touch = Number(entry?.touch);
+    const wastage = Number(entry?.wastage);
+    if (!Number.isFinite(touch) || touch <= 0) {
+      const err = new Error('Chuni Touch must be a number greater than 0.');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (!Number.isFinite(wastage) || wastage < 0) {
+      const err = new Error('Chuni Wastage must be a valid non-negative number.');
+      err.statusCode = 400;
+      throw err;
+    }
+    const fineWeight = round3((touch * wastage) / 100);
+    chuniEntries.push({
+      touch: Number(touch.toFixed(3)),
+      wastage: Number(wastage.toFixed(3)),
+      fineWeight,
+    });
+    totalChuniFine += fineWeight;
+  }
+  return {
+    chuniEntries,
+    chuniFine: round3(totalChuniFine),
+  };
+};
+
 const buildBillItemsAndTotals = async (rawItems = []) => {
   const processedItems = [];
   let totalPcs = 0;
@@ -388,19 +422,23 @@ router.post('/', async (req, res, next) => {
     }
 
     const calculated = await buildBillItemsAndTotals(payload.items || []);
+    const chuni = computeChuniEntries(payload.chuniEntries || []);
+    if (chuni.chuniFine > 0) {
+      calculated.totalFineWeight = round3(calculated.totalFineWeight + chuni.chuniFine);
+    }
     const isFinalizing = payload.status === 'Finalized';
 
-    if (isFinalizing && calculated.items.length === 0) {
+    if (isFinalizing && calculated.items.length === 0 && chuni.chuniEntries.length === 0) {
       return res.status(400).json({
         success: false,
-        message: 'Please scan at least one jewellery item before finalizing the bill.',
+        message: 'Please scan at least one jewellery item or add a Chuni entry before finalizing the bill.',
       });
     }
 
-    if (isFinalizing && (!payload.dueDate || !/^\d{4}-\d{2}-\d{2}$/.test(String(payload.dueDate)))) {
+    if (payload.dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(String(payload.dueDate))) {
       return res.status(400).json({
         success: false,
-        message: 'Due Date is required before finalizing the bill.',
+        message: 'Invalid Due Date format. Please use YYYY-MM-DD.',
       });
     }
 
@@ -553,6 +591,8 @@ router.post('/', async (req, res, next) => {
         city: jeweller.city,
       },
       ...calculated,
+      chuniEntries: chuni.chuniEntries,
+      chuniFine: chuni.chuniFine,
       settlementType: settlement.selectionType,
       fineWeight: settlement.fineWeight,
       lastFine,

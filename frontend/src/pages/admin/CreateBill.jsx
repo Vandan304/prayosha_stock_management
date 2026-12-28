@@ -70,6 +70,56 @@ export default function CreateBill() {
   const [previewOpen, setPreviewOpen] = useState(false);
   const [finalizedBill, setFinalizedBill] = useState(null);
   const [pendingPBItem, setPendingPBItem] = useState(null);
+  const [chuniEntries, setChuniEntries] = useState([]);
+  const [chuniModalOpen, setChuniModalOpen] = useState(false);
+  const [editingChuniId, setEditingChuniId] = useState(null);
+  const [chuniForm, setChuniForm] = useState({ touch: '', wastage: '' });
+  const [chuniError, setChuniError] = useState('');
+
+  const computedChuniFine = useMemo(() => {
+    const t = Number(chuniForm.touch);
+    const w = Number(chuniForm.wastage);
+    if (!Number.isFinite(t) || t <= 0 || !Number.isFinite(w) || w < 0) return 0;
+    return round3((t * w) / 100);
+  }, [chuniForm.touch, chuniForm.wastage]);
+
+  const handleSaveChuni = (e) => {
+    e.preventDefault();
+    setChuniError('');
+    const t = Number(chuniForm.touch);
+    const w = Number(chuniForm.wastage);
+    if (chuniForm.touch === '' || !Number.isFinite(t) || t <= 0) {
+      setChuniError('Touch must be a number greater than 0.');
+      return;
+    }
+    if (chuniForm.wastage === '' || !Number.isFinite(w) || w < 0) {
+      setChuniError('Wastage must be a valid non-negative number.');
+      return;
+    }
+    const fineWeight = round3((t * w) / 100);
+    if (editingChuniId) {
+      setChuniEntries((prev) =>
+        prev.map((c) =>
+          c.id === editingChuniId
+            ? { ...c, touch: Number(t.toFixed(3)), wastage: Number(w.toFixed(3)), fineWeight }
+            : c
+        )
+      );
+    } else {
+      setChuniEntries((prev) => [
+        ...prev,
+        {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          touch: Number(t.toFixed(3)),
+          wastage: Number(w.toFixed(3)),
+          fineWeight,
+        },
+      ]);
+    }
+    setChuniModalOpen(false);
+    setEditingChuniId(null);
+    setChuniForm({ touch: '', wastage: '' });
+  };
 
   const [summary, setSummary] = useState({
     todaysRate: '',
@@ -413,7 +463,10 @@ export default function CreateBill() {
     };
     const totalFine22K = summary22K.totalFineWeight;
     const totalFine18K = summary18K.totalFineWeight;
-    const totalFineWeight = round3(totalFine22K + totalFine18K);
+    const chuniFine = round3(
+      chuniEntries.reduce((sum, c) => sum + (Number(c.fineWeight) || 0), 0)
+    );
+    const totalFineWeight = round3(totalFine22K + totalFine18K + chuniFine);
     const subTotal = round2(
       totalAmount + (Number(summary.rateCutAmount) || 0) - (Number(summary.lessKasar) || 0)
     );
@@ -423,6 +476,7 @@ export default function CreateBill() {
       summary18K,
       totalFine22K,
       totalFine18K,
+      chuniFine,
       totalFineWeight,
       totalPcs,
       totalGrossWeight: round3(totalGrossWeight),
@@ -431,7 +485,7 @@ export default function CreateBill() {
       totalAmount: round2(totalAmount),
       subTotal,
     };
-  }, [items, summary.rateCutAmount, summary.lessKasar]);
+  }, [items, chuniEntries, summary.rateCutAmount, summary.lessKasar]);
 
   const goldBalanceCalc = useMemo(() => {
     const currentFine = round3(totals.totalFineWeight);
@@ -485,6 +539,7 @@ export default function CreateBill() {
           }
         : {},
       items,
+      chuniEntries,
       ...totals,
       settlementType,
       fineWeight: goldBalanceCalc.activeFineWeight,
@@ -513,19 +568,15 @@ export default function CreateBill() {
       remarks: summary.remarks,
       salesman: summary.salesman,
     }),
-    [billNumber, billDate, billTime, dueDate, jeweller, items, totals, summary, settlementType, goldBalanceCalc]
+    [billNumber, billDate, billTime, dueDate, jeweller, items, chuniEntries, totals, summary, settlementType, goldBalanceCalc]
   );
 
   const handleSave = async (targetStatus = 'Draft') => {
     setScanError('');
     setScanSuccess('');
     if (targetStatus === 'Finalized') {
-      if (items.length === 0) {
-        setScanError('Please scan at least one jewellery item before finalizing.');
-        return;
-      }
-      if (!dueDate) {
-        setScanError('Due Date is required before finalizing the bill.');
+      if (items.length === 0 && chuniEntries.length === 0) {
+        setScanError('Please scan at least one jewellery item or add a Chuni entry before finalizing.');
         return;
       }
       if (!settlementType) {
@@ -558,6 +609,10 @@ export default function CreateBill() {
         billTime,
         dueDate,
         items: items.map((it) => ({ ...it, wst: Number(it.wst) || 0 })),
+        chuniEntries: chuniEntries.map((c) => ({
+          touch: Number(c.touch),
+          wastage: Number(c.wastage),
+        })),
         settlementType,
         fineWeight: sendFine ? Number(fineWeightInput) || 0 : 0,
         todaysRate: sendRateCut ? Number(summary.todaysRate) || 0 : 0,
@@ -1125,21 +1180,95 @@ export default function CreateBill() {
         </div>
       </div>
 
-      {/* FINAL STAGE: Compulsory Due Date before Preview / Finalize */}
-      <div className="rounded-xl border border-amber-300 bg-amber-50/50 p-4 print:hidden">
+      {/* DIRECT CHUNI ENTRY (not an inventory item, no QR required) */}
+      <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm print:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-bold text-stone-900">Direct Chuni Entry</h2>
+            <p className="text-xs text-stone-500">
+              Add Chuni directly using Touch and Wastage (Fine = Touch × Wastage / 100). Printed bill shows only CHUNI and Fine.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setEditingChuniId(null);
+              setChuniForm({ touch: '', wastage: '' });
+              setChuniError('');
+              setChuniModalOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-800"
+          >
+            + ADD CHUNI
+          </button>
+        </div>
+
+        {chuniEntries.length > 0 && (
+          <div className="mt-3 overflow-x-auto rounded-lg border border-stone-200">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-stone-200 bg-stone-50 uppercase text-stone-600">
+                <tr>
+                  <th className="px-3 py-2">Description</th>
+                  <th className="px-3 py-2 text-right">Touch (Internal)</th>
+                  <th className="px-3 py-2 text-right">Wastage (Internal)</th>
+                  <th className="px-3 py-2 text-right">Fine (g)</th>
+                  <th className="px-3 py-2 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-100">
+                {chuniEntries.map((c) => (
+                  <tr key={c.id}>
+                    <td className="px-3 py-2 font-bold text-stone-900">CHUNI</td>
+                    <td className="px-3 py-2 text-right text-stone-600">{Number(c.touch).toFixed(3)}</td>
+                    <td className="px-3 py-2 text-right text-stone-600">{Number(c.wastage).toFixed(3)}</td>
+                    <td className="px-3 py-2 text-right font-bold text-amber-800">{Number(c.fineWeight).toFixed(3)} g</td>
+                    <td className="px-3 py-2 text-right">
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingChuniId(c.id);
+                            setChuniForm({ touch: String(c.touch), wastage: String(c.wastage) });
+                            setChuniError('');
+                            setChuniModalOpen(true);
+                          }}
+                          className="text-xs font-semibold text-amber-800 hover:underline"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setChuniEntries((prev) => prev.filter((item) => item.id !== c.id))
+                          }
+                          className="text-xs font-semibold text-red-600 hover:underline"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* FINAL STAGE: Optional Due Date before Preview / Finalize */}
+      <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-4 print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="text-sm font-bold text-stone-900">Due Date (Compulsory) *</h2>
+            <h2 className="text-sm font-bold text-stone-900">Due Date (Optional)</h2>
             <p className="text-xs text-stone-600">
-              Select the payment due date manually. It will be highlighted on both printed bill copies.
+              Optionally select a payment due date. Leave blank if not required.
             </p>
           </div>
           <input
             type="date"
-            required
             value={dueDate}
             onChange={(e) => setDueDate(e.target.value)}
-            className="rounded-lg border border-amber-500 bg-white px-3 py-2 text-sm font-semibold focus:outline-none"
+            className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-semibold focus:border-amber-600 focus:outline-none"
           />
         </div>
       </div>
@@ -1276,6 +1405,86 @@ export default function CreateBill() {
       <div className="hidden print:block">
         <EstimatePrint bill={currentBillSnapshot} />
       </div>
+
+      {chuniModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:hidden">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="text-lg font-bold text-stone-900">
+                {editingChuniId ? 'Edit Chuni Entry' : 'Add Chuni'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setChuniModalOpen(false);
+                  setEditingChuniId(null);
+                  setChuniError('');
+                }}
+                className="rounded p-1 hover:bg-stone-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {chuniError && (
+              <div className="mb-3 rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">
+                {chuniError}
+              </div>
+            )}
+
+            <form onSubmit={handleSaveChuni} className="space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-stone-700">Touch *</label>
+                <input
+                  type="number"
+                  step="any"
+                  min="0.001"
+                  value={chuniForm.touch}
+                  onChange={(e) => setChuniForm({ ...chuniForm, touch: e.target.value })}
+                  placeholder="e.g., 92"
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-amber-600 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-stone-700">Wastage *</label>
+                <input
+                  type="number"
+                  step="any"
+                  min="0"
+                  value={chuniForm.wastage}
+                  onChange={(e) => setChuniForm({ ...chuniForm, wastage: e.target.value })}
+                  placeholder="e.g., 2.500"
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-amber-600 focus:outline-none"
+                />
+              </div>
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-center">
+                <p className="text-[11px] font-medium text-amber-800">Calculated Chuni Fine</p>
+                <p className="text-xl font-bold text-amber-900">{computedChuniFine.toFixed(3)} G</p>
+                <p className="text-[10px] text-amber-700">Touch × Wastage / 100</p>
+              </div>
+              <div className="mt-4 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChuniModalOpen(false);
+                    setEditingChuniId(null);
+                    setChuniError('');
+                  }}
+                  className="rounded-lg border border-stone-300 px-4 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-amber-700 px-4 py-2 text-xs font-bold text-white hover:bg-amber-800"
+                >
+                  {editingChuniId ? 'Update Chuni' : 'Add Chuni'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

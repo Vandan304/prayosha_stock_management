@@ -113,6 +113,28 @@ function EstimateCopy({ bill }) {
                         <td className="px-0.5 py-1 text-right">{Number(it.amount || 0).toFixed(2)}</td>
                       </tr>
                     ))}
+                    {isLastPage &&
+                      Array.isArray(bill.chuniEntries) &&
+                      bill.chuniEntries.map((c, cIdx) => (
+                        <tr key={`chuni-${cIdx}`} className="border-b border-stone-300">
+                          <td className="border-r border-black px-0.5 py-1 text-center" />
+                          <td className="border-r border-black px-1 py-1 leading-tight font-semibold">
+                            CHUNI
+                          </td>
+                          <td className="border-r border-black px-0.5 py-1" />
+                          <td className="border-r border-black px-0.5 py-1" />
+                          <td className="border-r border-black px-0.5 py-1" />
+                          <td className="border-r border-black px-0.5 py-1" />
+                          <td className="border-r border-black px-0.5 py-1" />
+                          <td className="border-r border-black px-0.5 py-1" />
+                          <td className="border-r border-black px-0.5 py-1" />
+                          <td className="border-r border-black px-0.5 py-1" />
+                          <td className="border-r border-black px-0.5 py-1 text-right font-semibold">
+                            {Number(c.fineWeight || 0).toFixed(3)}
+                          </td>
+                          <td className="px-0.5 py-1" />
+                        </tr>
+                      ))}
                   </tbody>
                 </table>
               </div>
