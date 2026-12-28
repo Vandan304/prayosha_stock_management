@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { applyFieldEncryption } from '../services/mongoEncryptionPlugin.js';
+import { isEncrypted } from '../services/encryptionService.js';
 
 export const PROTECTED_JEWELLERY_TYPES = [
   'Plain Gold',
@@ -62,10 +63,19 @@ export const ensureDefaultJewelleryTypes = async () => {
         isActive: true,
         isProtected: true,
       });
-    } else if (!existing.isProtected || !existing.isActive) {
-      existing.isProtected = true;
-      existing.isActive = true;
-      await existing.save();
+    } else {
+      const needsRepair =
+        !existing.isProtected ||
+        !existing.isActive ||
+        isEncrypted(existing.name) ||
+        normalizeTypeName(existing.name) !== normalizedName;
+      if (needsRepair) {
+        existing.name = name;
+        existing.normalizedName = normalizedName;
+        existing.isProtected = true;
+        existing.isActive = true;
+        await existing.save();
+      }
     }
   }
   defaultsEnsured = true;
