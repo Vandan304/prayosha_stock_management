@@ -73,21 +73,27 @@ export default function CreateBill() {
   const [chuniEntries, setChuniEntries] = useState([]);
   const [chuniModalOpen, setChuniModalOpen] = useState(false);
   const [editingChuniId, setEditingChuniId] = useState(null);
-  const [chuniForm, setChuniForm] = useState({ touch: '', wastage: '' });
+  const [chuniForm, setChuniForm] = useState({ gram: '', touch: '', wastage: '' });
   const [chuniError, setChuniError] = useState('');
 
   const computedChuniFine = useMemo(() => {
+    const g = Number(chuniForm.gram);
     const t = Number(chuniForm.touch);
     const w = Number(chuniForm.wastage);
-    if (!Number.isFinite(t) || t <= 0 || !Number.isFinite(w) || w < 0) return 0;
-    return round3((t * w) / 100);
-  }, [chuniForm.touch, chuniForm.wastage]);
+    if (!Number.isFinite(g) || g <= 0 || !Number.isFinite(t) || t <= 0 || !Number.isFinite(w) || w < 0) return 0;
+    return round3((g * (t + w)) / 100);
+  }, [chuniForm.gram, chuniForm.touch, chuniForm.wastage]);
 
   const handleSaveChuni = (e) => {
     e.preventDefault();
     setChuniError('');
+    const g = Number(chuniForm.gram);
     const t = Number(chuniForm.touch);
     const w = Number(chuniForm.wastage);
+    if (chuniForm.gram === '' || !Number.isFinite(g) || g <= 0) {
+      setChuniError('Gram must be a number greater than 0.');
+      return;
+    }
     if (chuniForm.touch === '' || !Number.isFinite(t) || t <= 0) {
       setChuniError('Touch must be a number greater than 0.');
       return;
@@ -96,12 +102,12 @@ export default function CreateBill() {
       setChuniError('Wastage must be a valid non-negative number.');
       return;
     }
-    const fineWeight = round3((t * w) / 100);
+    const fineWeight = round3((g * (t + w)) / 100);
     if (editingChuniId) {
       setChuniEntries((prev) =>
         prev.map((c) =>
           c.id === editingChuniId
-            ? { ...c, touch: Number(t.toFixed(3)), wastage: Number(w.toFixed(3)), fineWeight }
+            ? { ...c, gram: round3(g), touch: Number(t.toFixed(3)), wastage: Number(w.toFixed(3)), fineWeight }
             : c
         )
       );
@@ -110,6 +116,7 @@ export default function CreateBill() {
         ...prev,
         {
           id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          gram: round3(g),
           touch: Number(t.toFixed(3)),
           wastage: Number(w.toFixed(3)),
           fineWeight,
@@ -118,7 +125,7 @@ export default function CreateBill() {
     }
     setChuniModalOpen(false);
     setEditingChuniId(null);
-    setChuniForm({ touch: '', wastage: '' });
+    setChuniForm({ gram: '', touch: '', wastage: '' });
   };
 
   const [summary, setSummary] = useState({
@@ -610,6 +617,7 @@ export default function CreateBill() {
         dueDate,
         items: items.map((it) => ({ ...it, wst: Number(it.wst) || 0 })),
         chuniEntries: chuniEntries.map((c) => ({
+          gram: Number(c.gram),
           touch: Number(c.touch),
           wastage: Number(c.wastage),
         })),
@@ -1186,14 +1194,14 @@ export default function CreateBill() {
           <div>
             <h2 className="text-sm font-bold text-stone-900">Direct Chuni Entry</h2>
             <p className="text-xs text-stone-500">
-              Add Chuni directly using Touch and Wastage (Fine = Touch × Wastage / 100). Printed bill shows only CHUNI and Fine.
+              Add Chuni directly using Gram, Touch and Wastage (Fine = Gram × (Touch + Wastage) / 100). Printed bill shows only CHUNI and Fine.
             </p>
           </div>
           <button
             type="button"
             onClick={() => {
               setEditingChuniId(null);
-              setChuniForm({ touch: '', wastage: '' });
+              setChuniForm({ gram: '', touch: '', wastage: '' });
               setChuniError('');
               setChuniModalOpen(true);
             }}
@@ -1209,6 +1217,7 @@ export default function CreateBill() {
               <thead className="border-b border-stone-200 bg-stone-50 uppercase text-stone-600">
                 <tr>
                   <th className="px-3 py-2">Description</th>
+                  <th className="px-3 py-2 text-right">Gram (Internal)</th>
                   <th className="px-3 py-2 text-right">Touch (Internal)</th>
                   <th className="px-3 py-2 text-right">Wastage (Internal)</th>
                   <th className="px-3 py-2 text-right">Fine (g)</th>
@@ -1219,6 +1228,7 @@ export default function CreateBill() {
                 {chuniEntries.map((c) => (
                   <tr key={c.id}>
                     <td className="px-3 py-2 font-bold text-stone-900">CHUNI</td>
+                    <td className="px-3 py-2 text-right text-stone-600">{Number(c.gram || 0).toFixed(3)} g</td>
                     <td className="px-3 py-2 text-right text-stone-600">{Number(c.touch).toFixed(3)}</td>
                     <td className="px-3 py-2 text-right text-stone-600">{Number(c.wastage).toFixed(3)}</td>
                     <td className="px-3 py-2 text-right font-bold text-amber-800">{Number(c.fineWeight).toFixed(3)} g</td>
@@ -1228,7 +1238,7 @@ export default function CreateBill() {
                           type="button"
                           onClick={() => {
                             setEditingChuniId(c.id);
-                            setChuniForm({ touch: String(c.touch), wastage: String(c.wastage) });
+                            setChuniForm({ gram: String(c.gram || ''), touch: String(c.touch), wastage: String(c.wastage) });
                             setChuniError('');
                             setChuniModalOpen(true);
                           }}
@@ -1434,6 +1444,18 @@ export default function CreateBill() {
 
             <form onSubmit={handleSaveChuni} className="space-y-3">
               <div>
+                <label className="mb-1 block text-xs font-semibold text-stone-700">Chuni Gram *</label>
+                <input
+                  type="number"
+                  step="any"
+                  min="0.001"
+                  value={chuniForm.gram}
+                  onChange={(e) => setChuniForm({ ...chuniForm, gram: e.target.value })}
+                  placeholder="e.g., 2.500"
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-amber-600 focus:outline-none"
+                />
+              </div>
+              <div>
                 <label className="mb-1 block text-xs font-semibold text-stone-700">Touch *</label>
                 <input
                   type="number"
@@ -1460,7 +1482,7 @@ export default function CreateBill() {
               <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-center">
                 <p className="text-[11px] font-medium text-amber-800">Calculated Chuni Fine</p>
                 <p className="text-xl font-bold text-amber-900">{computedChuniFine.toFixed(3)} G</p>
-                <p className="text-[10px] text-amber-700">Touch × Wastage / 100</p>
+                <p className="text-[10px] text-amber-700">Gram × (Touch + Wastage) / 100</p>
               </div>
               <div className="mt-4 flex justify-end gap-2">
                 <button

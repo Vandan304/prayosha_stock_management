@@ -74,8 +74,14 @@ const computeChuniEntries = (rawEntries = []) => {
   let totalChuniFine = 0;
   for (let i = 0; i < rawEntries.length; i += 1) {
     const entry = rawEntries[i];
+    const gram = Number(entry?.gram);
     const touch = Number(entry?.touch);
     const wastage = Number(entry?.wastage);
+    if (!Number.isFinite(gram) || gram <= 0) {
+      const err = new Error('Chuni Gram must be a number greater than 0.');
+      err.statusCode = 400;
+      throw err;
+    }
     if (!Number.isFinite(touch) || touch <= 0) {
       const err = new Error('Chuni Touch must be a number greater than 0.');
       err.statusCode = 400;
@@ -86,8 +92,9 @@ const computeChuniEntries = (rawEntries = []) => {
       err.statusCode = 400;
       throw err;
     }
-    const fineWeight = round3((touch * wastage) / 100);
+    const fineWeight = round3((gram * (touch + wastage)) / 100);
     chuniEntries.push({
+      gram: round3(gram),
       touch: Number(touch.toFixed(3)),
       wastage: Number(wastage.toFixed(3)),
       fineWeight,
