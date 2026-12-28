@@ -70,6 +70,8 @@ const buildBillItemsAndTotals = async (rawItems = []) => {
   const g22 = emptyGroup();
   const g18 = emptyGroup();
 
+  const seenItemComponents = new Set();
+
   for (let i = 0; i < rawItems.length; i += 1) {
     const row = rawItems[i];
     if (!row?.item || !mongoose.Types.ObjectId.isValid(row.item)) {
@@ -78,9 +80,51 @@ const buildBillItemsAndTotals = async (rawItems = []) => {
     const dbItem = await Item.findById(row.item).populate('category', 'name');
     if (!dbItem) continue;
 
+    const component = String(row.component || '').trim().toUpperCase();
+    const isPB = Boolean(dbItem.isPendalButti);
+    let grossWeight;
+    let netWeight;
+
+    if (isPB) {
+      if (component !== 'PENDAL' && component !== 'BUTTI') {
+        const err = new Error(
+          `Please select either PENDAL or BUTTI for item ${dbItem.objectId}.`
+        );
+        err.statusCode = 400;
+        throw err;
+      }
+      const dedupeKey = `${dbItem._id}:${component}`;
+      if (seenItemComponents.has(dedupeKey)) {
+        const err = new Error(
+          `Duplicate component: ${component} of ${dbItem.objectId} cannot be added twice in the same bill.`
+        );
+        err.statusCode = 409;
+        throw err;
+      }
+      seenItemComponents.add(dedupeKey);
+
+      if (component === 'PENDAL') {
+        grossWeight = round3(dbItem.pendalGrossWeight);
+        netWeight = round3(dbItem.pendalNetWeight);
+      } else {
+        grossWeight = round3(dbItem.buttiGrossWeight);
+        netWeight = round3(dbItem.buttiNetWeight);
+      }
+    } else {
+      const dedupeKey = `${dbItem._id}:FULL`;
+      if (seenItemComponents.has(dedupeKey)) {
+        const err = new Error(
+          `Duplicate item: ${dbItem.objectId} cannot be added twice in the same bill.`
+        );
+        err.statusCode = 409;
+        throw err;
+      }
+      seenItemComponents.add(dedupeKey);
+      grossWeight = round3(dbItem.grossWeight);
+      netWeight = round3(dbItem.netWeight);
+    }
+
     const pcs = Math.max(1, Number(row.pcs) || 1);
-    const grossWeight = round3(dbItem.grossWeight);
-    const netWeight = round3(dbItem.netWeight);
     const lessWeight = round3(Math.max(0, grossWeight - netWeight));
     const purity = String(dbItem.purity || '').trim().toUpperCase();
     const basePurityValue = getBasePurityValue(purity);
@@ -110,6 +154,7 @@ const buildBillItemsAndTotals = async (rawItems = []) => {
       effectiveValue,
       fineWeight,
       amount,
+      component: isPB ? component : '',
     });
 
     totalPcs += pcs;
@@ -359,39 +404,83 @@ router.post('/', async (req, res, next) => {
     const remainingFine = round3(Math.max(0, fineAfterCredit - settlement.receivedFine));
     const creditFine = round3(Math.max(0, settlement.receivedFine - fineAfterCredit));
 
-    // Check that no item is already Sold before finalizing
+    // Check that no item or component is already Sold before finalizing
     if (isFinalizing) {
-      const itemIds = calculated.items.map((it) => it.item);
-      const soldItems = await Item.find({
-        _id: { $in: itemIds },
-        status: { $ne: 'Available' },
-      }).select('objectId objectName status');
+      const updatedComponents = [];
+      const updatedNormalIds = [];
 
-      if (soldItems.length > 0) {
-        const s = soldItems[0];
-        return res.status(409).json({
-          success: false,
-          message: 'This item has already been sold. It cannot be added to another bill.',
-          item: { objectId: s.objectId, objectName: s.objectName, status: s.status },
-        });
-      }
+      const rollback = async () => {
+        for (const u of updatedComponents) {
+          const doc = await Item.findById(u.id);
+          if (!doc) continue;
+          if (u.component === 'PENDAL') doc.pendalStatus = 'AVAILABLE';
+          if (u.component === 'BUTTI') doc.buttiStatus = 'AVAILABLE';
+          doc.status = 'Available';
+          doc.updatedBy = req.admin.id;
+          await doc.save();
+        }
+        if (updatedNormalIds.length > 0) {
+          await Item.updateMany(
+            { _id: { $in: updatedNormalIds }, status: 'Sold' },
+            { $set: { status: 'Available', updatedBy: req.admin.id } }
+          );
+        }
+      };
 
-      // Atomically mark all included Available items as Sold
-      const updateResult = await Item.updateMany(
-        { _id: { $in: itemIds }, status: 'Available' },
-        { $set: { status: 'Sold', updatedBy: req.admin.id } }
-      );
-
-      if (updateResult.modifiedCount !== itemIds.length) {
-        // Revert any items updated in this batch to avoid partial state
-        await Item.updateMany(
-          { _id: { $in: itemIds }, status: 'Sold' },
-          { $set: { status: 'Available', updatedBy: req.admin.id } }
-        );
-        return res.status(409).json({
-          success: false,
-          message: 'One or more items were already sold. Bill was not finalized.',
-        });
+      for (const billItem of calculated.items) {
+        if (billItem.component === 'PENDAL' || billItem.component === 'BUTTI') {
+          const doc = await Item.findById(billItem.item);
+          if (!doc || !doc.isPendalButti) {
+            await rollback();
+            return res.status(404).json({
+              success: false,
+              message: `Pendal Butti item ${billItem.objectId} not found.`,
+            });
+          }
+          const currentCompStatus =
+            billItem.component === 'PENDAL'
+              ? doc.pendalStatus || 'AVAILABLE'
+              : doc.buttiStatus || 'AVAILABLE';
+          if (currentCompStatus === 'SOLD') {
+            await rollback();
+            return res.status(409).json({
+              success: false,
+              message: 'This component has already been sold and cannot be added to another bill.',
+              item: {
+                objectId: doc.objectId,
+                objectName: doc.objectName,
+                component: billItem.component,
+                status: 'SOLD',
+              },
+            });
+          }
+          if (billItem.component === 'PENDAL') {
+            doc.pendalStatus = 'SOLD';
+          } else {
+            doc.buttiStatus = 'SOLD';
+          }
+          const bothSold =
+            (doc.pendalStatus || 'AVAILABLE') === 'SOLD' &&
+            (doc.buttiStatus || 'AVAILABLE') === 'SOLD';
+          doc.status = bothSold ? 'Sold' : 'Available';
+          doc.updatedBy = req.admin.id;
+          await doc.save();
+          updatedComponents.push({ id: doc._id, component: billItem.component });
+        } else {
+          const upd = await Item.updateOne(
+            { _id: billItem.item, status: 'Available' },
+            { $set: { status: 'Sold', updatedBy: req.admin.id } }
+          );
+          if (upd.modifiedCount !== 1) {
+            await rollback();
+            return res.status(409).json({
+              success: false,
+              message: 'This item has already been sold. It cannot be added to another bill.',
+              item: { objectId: billItem.objectId, objectName: billItem.itemDescription },
+            });
+          }
+          updatedNormalIds.push(billItem.item);
+        }
       }
     }
 

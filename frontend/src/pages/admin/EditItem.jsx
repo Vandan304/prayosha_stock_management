@@ -21,6 +21,10 @@ export default function EditItem() {
     size: '',
     grossWeight: '',
     netWeight: '',
+    pendalGrossWeight: '',
+    pendalNetWeight: '',
+    buttiGrossWeight: '',
+    buttiNetWeight: '',
     purity: '22K',
     rsPrice: '',
     status: 'Available',
@@ -37,6 +41,10 @@ export default function EditItem() {
           size: data.size || '',
           grossWeight: data.grossWeight,
           netWeight: data.netWeight,
+          pendalGrossWeight: data.pendalGrossWeight ?? '',
+          pendalNetWeight: data.pendalNetWeight ?? '',
+          buttiGrossWeight: data.buttiGrossWeight ?? '',
+          buttiNetWeight: data.buttiNetWeight ?? '',
           purity: data.purity,
           rsPrice: data.rsPrice ?? '',
           status: data.status,
@@ -46,6 +54,17 @@ export default function EditItem() {
       .catch((err) => setError(err?.response?.data?.message || 'Failed to load item.'))
       .finally(() => setLoading(false));
   }, [id]);
+
+  const isPB = Boolean(item?.isPendalButti);
+  const pendalSold = isPB && (item?.pendalStatus || 'AVAILABLE') === 'SOLD';
+  const buttiSold = isPB && (item?.buttiStatus || 'AVAILABLE') === 'SOLD';
+  const bothSold = pendalSold && buttiSold;
+  const pbTotalGross = (
+    (Number(form.pendalGrossWeight) || 0) + (Number(form.buttiGrossWeight) || 0)
+  ).toFixed(3);
+  const pbTotalNet = (
+    (Number(form.pendalNetWeight) || 0) + (Number(form.buttiNetWeight) || 0)
+  ).toFixed(3);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -63,9 +82,43 @@ export default function EditItem() {
       return;
     }
 
-    setSaving(true);
-    try {
-      await updateItem(id, {
+    let updatePayload;
+    if (isPB) {
+      if (bothSold) {
+        setError('Both Pendal and Butti are SOLD. Editing is not allowed.');
+        return;
+      }
+      const pG = Number(form.pendalGrossWeight);
+      const pN = Number(form.pendalNetWeight);
+      const bG = Number(form.buttiGrossWeight);
+      const bN = Number(form.buttiNetWeight);
+      if (!pendalSold && (pN > pG || pG < 0 || pN < 0)) {
+        setError('Pendal Net Weight must be non-negative and cannot exceed Pendal Gross Weight.');
+        return;
+      }
+      if (!buttiSold && (bN > bG || bG < 0 || bN < 0)) {
+        setError('Butti Net Weight must be non-negative and cannot exceed Butti Gross Weight.');
+        return;
+      }
+      updatePayload = {
+        objectName: form.objectName.trim(),
+        jewelleryType: form.jewelleryType,
+        size: form.size.trim(),
+        purity: form.purity,
+        is916: form.purity === '22K',
+        rsPrice: String(form.rsPrice).trim() === '' ? null : Number(form.rsPrice),
+        notes: form.notes.trim(),
+      };
+      if (!pendalSold) {
+        updatePayload.pendalGrossWeight = Number(pG.toFixed(3));
+        updatePayload.pendalNetWeight = Number(pN.toFixed(3));
+      }
+      if (!buttiSold) {
+        updatePayload.buttiGrossWeight = Number(bG.toFixed(3));
+        updatePayload.buttiNetWeight = Number(bN.toFixed(3));
+      }
+    } else {
+      updatePayload = {
         objectName: form.objectName.trim(),
         jewelleryType: form.jewelleryType,
         size: form.size.trim(),
@@ -75,9 +128,14 @@ export default function EditItem() {
         is916: form.purity === '22K',
         rsPrice: String(form.rsPrice).trim() === '' ? null : Number(form.rsPrice),
         notes: form.notes.trim(),
-      });
+      };
+    }
 
-      if (form.status !== item.status) {
+    setSaving(true);
+    try {
+      await updateItem(id, updatePayload);
+
+      if (!isPB && form.status !== item.status) {
         await updateItemStatus(id, form.status);
       }
 
@@ -186,31 +244,150 @@ export default function EditItem() {
             />
           </div>
 
-          <div>
-            <label className="mb-1 block text-xs font-medium text-stone-700">Gross Weight (g) *</label>
-            <input
-              type="number"
-              step="0.001"
-              min="0.001"
-              required
-              value={form.grossWeight}
-              onChange={(e) => setForm({ ...form, grossWeight: e.target.value })}
-              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
-            />
-          </div>
+          {isPB ? (
+            <div className="sm:col-span-2 grid gap-4 rounded-xl border border-amber-200 bg-amber-50/50 p-4 sm:grid-cols-2">
+              <div className="sm:col-span-2 flex items-center justify-between">
+                <span className="text-xs font-semibold uppercase tracking-wide text-amber-800">
+                  Pendal Details
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                    pendalSold
+                      ? 'bg-red-100 text-red-700'
+                      : 'bg-emerald-100 text-emerald-700'
+                  }`}
+                >
+                  {pendalSold ? 'SOLD (Locked)' : 'AVAILABLE'}
+                </span>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-stone-700">
+                  Pendal Gross Weight (g) *
+                </label>
+                <input
+                  type="number"
+                  step="0.001"
+                  min="0"
+                  required
+                  disabled={pendalSold}
+                  value={form.pendalGrossWeight}
+                  onChange={(e) => setForm({ ...form, pendalGrossWeight: e.target.value })}
+                  className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm disabled:bg-stone-100 disabled:text-stone-500"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-stone-700">
+                  Pendal Net Weight (g) *
+                </label>
+                <input
+                  type="number"
+                  step="0.001"
+                  min="0"
+                  required
+                  disabled={pendalSold}
+                  value={form.pendalNetWeight}
+                  onChange={(e) => setForm({ ...form, pendalNetWeight: e.target.value })}
+                  className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm disabled:bg-stone-100 disabled:text-stone-500"
+                />
+              </div>
 
-          <div>
-            <label className="mb-1 block text-xs font-medium text-stone-700">Net Weight (g) *</label>
-            <input
-              type="number"
-              step="0.001"
-              min="0.001"
-              required
-              value={form.netWeight}
-              onChange={(e) => setForm({ ...form, netWeight: e.target.value })}
-              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
-            />
-          </div>
+              <div className="sm:col-span-2 flex items-center justify-between pt-1">
+                <span className="text-xs font-semibold uppercase tracking-wide text-amber-800">
+                  Butti Details
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                    buttiSold
+                      ? 'bg-red-100 text-red-700'
+                      : 'bg-emerald-100 text-emerald-700'
+                  }`}
+                >
+                  {buttiSold ? 'SOLD (Locked)' : 'AVAILABLE'}
+                </span>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-stone-700">
+                  Butti Gross Weight (g) *
+                </label>
+                <input
+                  type="number"
+                  step="0.001"
+                  min="0"
+                  required
+                  disabled={buttiSold}
+                  value={form.buttiGrossWeight}
+                  onChange={(e) => setForm({ ...form, buttiGrossWeight: e.target.value })}
+                  className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm disabled:bg-stone-100 disabled:text-stone-500"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-stone-700">
+                  Butti Net Weight (g) *
+                </label>
+                <input
+                  type="number"
+                  step="0.001"
+                  min="0"
+                  required
+                  disabled={buttiSold}
+                  value={form.buttiNetWeight}
+                  onChange={(e) => setForm({ ...form, buttiNetWeight: e.target.value })}
+                  className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm disabled:bg-stone-100 disabled:text-stone-500"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-stone-600">
+                  Total Gross Weight (Auto)
+                </label>
+                <input
+                  type="text"
+                  readOnly
+                  value={`${pbTotalGross} g`}
+                  className="w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm font-semibold text-amber-900"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-stone-600">
+                  Total Net Weight (Auto)
+                </label>
+                <input
+                  type="text"
+                  readOnly
+                  value={`${pbTotalNet} g`}
+                  className="w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm font-semibold text-amber-900"
+                />
+              </div>
+            </div>
+          ) : (
+            <>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-stone-700">Gross Weight (g) *</label>
+                <input
+                  type="number"
+                  step="0.001"
+                  min="0.001"
+                  required
+                  value={form.grossWeight}
+                  onChange={(e) => setForm({ ...form, grossWeight: e.target.value })}
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-stone-700">Net Weight (g) *</label>
+                <input
+                  type="number"
+                  step="0.001"
+                  min="0.001"
+                  required
+                  value={form.netWeight}
+                  onChange={(e) => setForm({ ...form, netWeight: e.target.value })}
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                />
+              </div>
+            </>
+          )}
 
           <div>
             <label className="mb-1 block text-xs font-medium text-stone-700">Stock Status</label>

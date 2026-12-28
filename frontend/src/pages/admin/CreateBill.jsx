@@ -69,6 +69,7 @@ export default function CreateBill() {
   const [saving, setSaving] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [finalizedBill, setFinalizedBill] = useState(null);
+  const [pendingPBItem, setPendingPBItem] = useState(null);
 
   const [summary, setSummary] = useState({
     todaysRate: '',
@@ -126,6 +127,19 @@ export default function CreateBill() {
       const res = await api.get(endpoint);
       const scannedItem = res.data.data;
 
+      if (scannedItem.isPendalButti) {
+        const pStatus = scannedItem.pendalStatus || 'AVAILABLE';
+        const bStatus = scannedItem.buttiStatus || 'AVAILABLE';
+        if (pStatus === 'SOLD' && bStatus === 'SOLD') {
+          setScanError(
+            'This Pendal Butti item has been completely sold. No components are available.'
+          );
+          return;
+        }
+        setPendingPBItem(scannedItem);
+        return;
+      }
+
       if (scannedItem.status === 'Sold') {
         setScanError(
           `This item has already been sold. It cannot be added to another bill. (${scannedItem.objectId} — ${scannedItem.objectName} · Status: SOLD)`
@@ -182,6 +196,76 @@ export default function CreateBill() {
     } catch (err) {
       setScanError(err?.response?.data?.message || 'Invalid or unauthorized QR token.');
     }
+  };
+
+  const handleSelectPBComponent = (component) => {
+    const scannedItem = pendingPBItem;
+    if (!scannedItem) return;
+    setScanError('');
+    setScanSuccess('');
+
+    const compUpper = component === 'BUTTI' ? 'BUTTI' : 'PENDAL';
+    const compStatus =
+      compUpper === 'PENDAL'
+        ? scannedItem.pendalStatus || 'AVAILABLE'
+        : scannedItem.buttiStatus || 'AVAILABLE';
+
+    if (compStatus === 'SOLD') {
+      setScanError('This component has already been sold and cannot be added to another bill.');
+      setPendingPBItem(null);
+      return;
+    }
+
+    if (
+      items.some(
+        (it) =>
+          (it.objectId === scannedItem.objectId || it.item === scannedItem.id) &&
+          it.component === compUpper
+      )
+    ) {
+      setScanError(`${compUpper} of ${scannedItem.objectId} is already added to this bill.`);
+      setPendingPBItem(null);
+      return;
+    }
+
+    const purity = String(scannedItem.purity || '').trim().toUpperCase();
+    const touch = getBasePurityValue(purity);
+    const grossWeight = round3(
+      compUpper === 'PENDAL' ? scannedItem.pendalGrossWeight : scannedItem.buttiGrossWeight
+    );
+    const netWeight = round3(
+      compUpper === 'PENDAL' ? scannedItem.pendalNetWeight : scannedItem.buttiNetWeight
+    );
+    const lessWeight = round3(Math.max(0, grossWeight - netWeight));
+    const fineWeight = computeFine(netWeight, touch, 0);
+
+    const newRow = {
+      srNo: items.length + 1,
+      item: scannedItem.id,
+      objectId: scannedItem.objectId,
+      qrToken: scannedItem.qrToken || '',
+      itemDescription: scannedItem.objectName,
+      categoryName: scannedItem.category,
+      jewelleryType: scannedItem.jewelleryType || '',
+      pcs: 1,
+      grossWeight,
+      lessWeight,
+      netWeight,
+      purity,
+      basePurityValue: touch,
+      touch,
+      wst: '',
+      effectiveValue: touch,
+      fineWeight,
+      amount: 0,
+      component: compUpper,
+    };
+
+    setItems((prev) => [...prev, newRow]);
+    setScanSuccess(
+      `Added ${scannedItem.objectId} — ONLY ${compUpper} (${grossWeight.toFixed(3)} g Gross / ${netWeight.toFixed(3)} g Net · ${purity}) — enter Wst.`
+    );
+    setPendingPBItem(null);
   };
 
   const updateRow = (index, field, value) => {
@@ -1053,6 +1137,91 @@ export default function CreateBill() {
           <Printer className="h-4 w-4" /> Print A4 Estimate
         </button>
       </div>
+
+      {pendingPBItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:hidden">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="text-lg font-bold text-stone-900">Select Component to Sell</h3>
+              <button
+                type="button"
+                onClick={() => setPendingPBItem(null)}
+                className="rounded p-1 hover:bg-stone-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <p className="mb-4 text-xs font-medium text-stone-600">
+              {pendingPBItem.objectName} — Object ID:{' '}
+              <span className="font-bold text-amber-800">{pendingPBItem.objectId}</span>
+            </p>
+            <div className="space-y-3">
+              <div className="rounded-xl border border-stone-200 p-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-bold text-stone-900">Pendal</span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                      (pendingPBItem.pendalStatus || 'AVAILABLE') === 'SOLD'
+                        ? 'bg-red-100 text-red-700'
+                        : 'bg-emerald-100 text-emerald-700'
+                    }`}
+                  >
+                    {pendingPBItem.pendalStatus || 'AVAILABLE'}
+                  </span>
+                </div>
+                {(pendingPBItem.pendalStatus || 'AVAILABLE') !== 'SOLD' && (
+                  <div className="mt-2 space-y-1 text-xs text-stone-600">
+                    <p>Gross Weight: <strong className="text-stone-900">{Number(pendingPBItem.pendalGrossWeight || 0).toFixed(3)} g</strong></p>
+                    <p>Net Weight: <strong className="text-stone-900">{Number(pendingPBItem.pendalNetWeight || 0).toFixed(3)} g</strong></p>
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-xl border border-stone-200 p-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-bold text-stone-900">Butti</span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                      (pendingPBItem.buttiStatus || 'AVAILABLE') === 'SOLD'
+                        ? 'bg-red-100 text-red-700'
+                        : 'bg-emerald-100 text-emerald-700'
+                    }`}
+                  >
+                    {pendingPBItem.buttiStatus || 'AVAILABLE'}
+                  </span>
+                </div>
+                {(pendingPBItem.buttiStatus || 'AVAILABLE') !== 'SOLD' && (
+                  <div className="mt-2 space-y-1 text-xs text-stone-600">
+                    <p>Gross Weight: <strong className="text-stone-900">{Number(pendingPBItem.buttiGrossWeight || 0).toFixed(3)} g</strong></p>
+                    <p>Net Weight: <strong className="text-stone-900">{Number(pendingPBItem.buttiNetWeight || 0).toFixed(3)} g</strong></p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              {(pendingPBItem.pendalStatus || 'AVAILABLE') !== 'SOLD' && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectPBComponent('PENDAL')}
+                  className="rounded-lg bg-amber-700 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white hover:bg-amber-800"
+                >
+                  Only Pendal
+                </button>
+              )}
+              {(pendingPBItem.buttiStatus || 'AVAILABLE') !== 'SOLD' && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectPBComponent('BUTTI')}
+                  className="rounded-lg bg-stone-900 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white hover:bg-black"
+                >
+                  Only Butti
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {previewOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:hidden">

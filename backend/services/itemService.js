@@ -4,6 +4,7 @@ import Item, {
   ALLOWED_JEWELLERY_TYPES,
   ALLOWED_PURITIES,
   ALLOWED_STATUSES,
+  isPendalButtiCategory,
 } from '../models/Item.js';
 import DeletedItem from '../models/DeletedItem.js';
 import Sale from '../models/Sale.js';
@@ -43,6 +44,43 @@ const validateWeights = (grossWeight, netWeight) => {
     throw createError('Net weight cannot exceed gross weight.', 400);
   }
   return { grossWeight: gross, netWeight: net };
+};
+
+const validateNonNegativeWeight = (value, label) => {
+  if (value === undefined || value === null || value === '') {
+    throw createError(`${label} is required.`, 400);
+  }
+  const num = Number(value);
+  if (!Number.isFinite(num) || num < 0) {
+    throw createError(`${label} must be a valid non-negative number.`, 400);
+  }
+  return Number(num.toFixed(3));
+};
+
+const validatePendalButtiWeights = (payload) => {
+  const pendalGrossWeight = validateNonNegativeWeight(payload.pendalGrossWeight, 'Pendal Gross Weight');
+  const pendalNetWeight = validateNonNegativeWeight(payload.pendalNetWeight, 'Pendal Net Weight');
+  if (pendalNetWeight > pendalGrossWeight) {
+    throw createError('Pendal Net Weight cannot exceed Pendal Gross Weight.', 400);
+  }
+  const buttiGrossWeight = validateNonNegativeWeight(payload.buttiGrossWeight, 'Butti Gross Weight');
+  const buttiNetWeight = validateNonNegativeWeight(payload.buttiNetWeight, 'Butti Net Weight');
+  if (buttiNetWeight > buttiGrossWeight) {
+    throw createError('Butti Net Weight cannot exceed Butti Gross Weight.', 400);
+  }
+  const grossWeight = Number((pendalGrossWeight + buttiGrossWeight).toFixed(3));
+  const netWeight = Number((pendalNetWeight + buttiNetWeight).toFixed(3));
+  if (grossWeight <= 0 || netWeight <= 0) {
+    throw createError('Combined Pendal Butti weights must be greater than zero.', 400);
+  }
+  return {
+    pendalGrossWeight,
+    pendalNetWeight,
+    buttiGrossWeight,
+    buttiNetWeight,
+    grossWeight,
+    netWeight,
+  };
 };
 
 const validateJewelleryType = (value) => {
@@ -116,7 +154,10 @@ export const createItem = async (payload, adminId) => {
   // Backend is the source of truth: automatically derive Object Name from Category
   const cleanName = category.name.trim();
   const cleanJewelleryType = validateJewelleryType(jewelleryType);
-  const weights = validateWeights(grossWeight, netWeight);
+  const isPB = isPendalButtiCategory(category.name);
+  const weights = isPB
+    ? validatePendalButtiWeights(payload)
+    : validateWeights(grossWeight, netWeight);
   const purityData = validatePurityAnd916(purity, is916, confirmPurityMismatch);
   const cleanRsPrice = parseOptionalPrice(rsPrice);
 
@@ -136,6 +177,13 @@ export const createItem = async (payload, adminId) => {
     size: typeof size === 'string' ? size.trim() : String(size ?? '').trim(),
     grossWeight: weights.grossWeight,
     netWeight: weights.netWeight,
+    isPendalButti: isPB,
+    pendalGrossWeight: isPB ? weights.pendalGrossWeight : null,
+    pendalNetWeight: isPB ? weights.pendalNetWeight : null,
+    pendalStatus: isPB ? 'AVAILABLE' : null,
+    buttiGrossWeight: isPB ? weights.buttiGrossWeight : null,
+    buttiNetWeight: isPB ? weights.buttiNetWeight : null,
+    buttiStatus: isPB ? 'AVAILABLE' : null,
     purity: purityData.purity,
     is916: purityData.is916,
     rsPrice: cleanRsPrice,
@@ -303,7 +351,62 @@ export const updateItem = async (id, payload, adminId) => {
     item.size = typeof payload.size === 'string' ? payload.size.trim() : String(payload.size ?? '').trim();
   }
 
-  if (payload.grossWeight !== undefined || payload.netWeight !== undefined) {
+  if (item.isPendalButti) {
+    const pStatus = item.pendalStatus || 'AVAILABLE';
+    const bStatus = item.buttiStatus || 'AVAILABLE';
+
+    if (pStatus === 'SOLD' && bStatus === 'SOLD') {
+      throw createError(
+        'Both Pendal and Butti are SOLD. Normal stock edits are not allowed.',
+        409
+      );
+    }
+
+    const wantsPendalEdit =
+      payload.pendalGrossWeight !== undefined || payload.pendalNetWeight !== undefined;
+    const wantsButtiEdit =
+      payload.buttiGrossWeight !== undefined || payload.buttiNetWeight !== undefined;
+
+    if (wantsPendalEdit && pStatus === 'SOLD') {
+      throw createError('Cannot edit Pendal weights because Pendal is already SOLD.', 409);
+    }
+    if (wantsButtiEdit && bStatus === 'SOLD') {
+      throw createError('Cannot edit Butti weights because Butti is already SOLD.', 409);
+    }
+
+    if (wantsPendalEdit || wantsButtiEdit) {
+      const nextPG =
+        wantsPendalEdit && pStatus !== 'SOLD'
+          ? validateNonNegativeWeight(payload.pendalGrossWeight ?? item.pendalGrossWeight, 'Pendal Gross Weight')
+          : Number(item.pendalGrossWeight || 0);
+      const nextPN =
+        wantsPendalEdit && pStatus !== 'SOLD'
+          ? validateNonNegativeWeight(payload.pendalNetWeight ?? item.pendalNetWeight, 'Pendal Net Weight')
+          : Number(item.pendalNetWeight || 0);
+      if (nextPN > nextPG) {
+        throw createError('Pendal Net Weight cannot exceed Pendal Gross Weight.', 400);
+      }
+
+      const nextBG =
+        wantsButtiEdit && bStatus !== 'SOLD'
+          ? validateNonNegativeWeight(payload.buttiGrossWeight ?? item.buttiGrossWeight, 'Butti Gross Weight')
+          : Number(item.buttiGrossWeight || 0);
+      const nextBN =
+        wantsButtiEdit && bStatus !== 'SOLD'
+          ? validateNonNegativeWeight(payload.buttiNetWeight ?? item.buttiNetWeight, 'Butti Net Weight')
+          : Number(item.buttiNetWeight || 0);
+      if (nextBN > nextBG) {
+        throw createError('Butti Net Weight cannot exceed Butti Gross Weight.', 400);
+      }
+
+      item.pendalGrossWeight = nextPG;
+      item.pendalNetWeight = nextPN;
+      item.buttiGrossWeight = nextBG;
+      item.buttiNetWeight = nextBN;
+      item.grossWeight = Number((nextPG + nextBG).toFixed(3));
+      item.netWeight = Number((nextPN + nextBN).toFixed(3));
+    }
+  } else if (payload.grossWeight !== undefined || payload.netWeight !== undefined) {
     const weights = validateWeights(
       payload.grossWeight ?? item.grossWeight,
       payload.netWeight ?? item.netWeight

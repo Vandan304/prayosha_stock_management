@@ -4,6 +4,10 @@ import { applyFieldEncryption } from '../services/mongoEncryptionPlugin.js';
 export const ALLOWED_PURITIES = ['18K', '19K', '20K', '21K', '22K', '23K'];
 export const ALLOWED_JEWELLERY_TYPES = ['Plain Gold', 'Plain Casting', 'Diamond Casting'];
 export const ALLOWED_STATUSES = ['Available', 'Sold', 'Archived', 'Under Inspection'];
+export const ALLOWED_COMPONENT_STATUSES = ['AVAILABLE', 'SOLD'];
+
+export const isPendalButtiCategory = (categoryName) =>
+  String(categoryName || '').trim().toLowerCase() === 'pendal butti';
 
 const roundWeight = (value) => {
   if (typeof value !== 'number' || Number.isNaN(value)) return value;
@@ -64,6 +68,40 @@ const itemSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.Mixed,
       required: [true, 'Net weight is required'],
       set: roundWeight,
+    },
+
+    // Optional separate component weights & statuses for Pendal Butti (stored encrypted)
+    isPendalButti: {
+      type: Boolean,
+      default: false,
+    },
+    pendalGrossWeight: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+      set: roundWeight,
+    },
+    pendalNetWeight: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+      set: roundWeight,
+    },
+    pendalStatus: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
+    buttiGrossWeight: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+      set: roundWeight,
+    },
+    buttiNetWeight: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+      set: roundWeight,
+    },
+    buttiStatus: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
     },
 
     // Purity (stored encrypted)
@@ -141,6 +179,12 @@ applyFieldEncryption(itemSchema, {
     'size',
     'grossWeight',
     'netWeight',
+    'pendalGrossWeight',
+    'pendalNetWeight',
+    'pendalStatus',
+    'buttiGrossWeight',
+    'buttiNetWeight',
+    'buttiStatus',
     'purity',
     'is916',
     'rsPrice',

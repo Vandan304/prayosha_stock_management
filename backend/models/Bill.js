@@ -22,6 +22,11 @@ const billItemSchema = new mongoose.Schema(
     effectiveValue: { type: Number, required: true },
     fineWeight: { type: Number, required: true },
     amount: { type: Number, default: 0 },
+    component: {
+      type: String,
+      enum: ['', 'PENDAL', 'BUTTI'],
+      default: '',
+    },
   },
   { _id: false }
 );

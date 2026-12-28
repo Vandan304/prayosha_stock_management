@@ -130,6 +130,50 @@ export default function ItemDetails() {
               <p className="text-xs text-stone-500">Net Weight</p>
               <p className="font-semibold text-stone-900">{Number(item.netWeight).toFixed(3)} g</p>
             </div>
+            {item.isPendalButti && (
+              <div className="col-span-2 grid gap-3 rounded-xl border border-amber-200 bg-amber-50/50 p-4 sm:grid-cols-2">
+                <div className="space-y-1 rounded-lg bg-white p-3 border border-amber-100">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-stone-800">Pendal</span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        (item.pendalStatus || 'AVAILABLE') === 'SOLD'
+                          ? 'bg-red-100 text-red-700'
+                          : 'bg-emerald-100 text-emerald-700'
+                      }`}
+                    >
+                      {item.pendalStatus || 'AVAILABLE'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-stone-600">
+                    Gross: <strong className="text-stone-900">{Number(item.pendalGrossWeight || 0).toFixed(3)} g</strong>
+                  </p>
+                  <p className="text-xs text-stone-600">
+                    Net: <strong className="text-stone-900">{Number(item.pendalNetWeight || 0).toFixed(3)} g</strong>
+                  </p>
+                </div>
+                <div className="space-y-1 rounded-lg bg-white p-3 border border-amber-100">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-stone-800">Butti</span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        (item.buttiStatus || 'AVAILABLE') === 'SOLD'
+                          ? 'bg-red-100 text-red-700'
+                          : 'bg-emerald-100 text-emerald-700'
+                      }`}
+                    >
+                      {item.buttiStatus || 'AVAILABLE'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-stone-600">
+                    Gross: <strong className="text-stone-900">{Number(item.buttiGrossWeight || 0).toFixed(3)} g</strong>
+                  </p>
+                  <p className="text-xs text-stone-600">
+                    Net: <strong className="text-stone-900">{Number(item.buttiNetWeight || 0).toFixed(3)} g</strong>
+                  </p>
+                </div>
+              </div>
+            )}
             <div>
               <p className="text-xs text-stone-500">Purity</p>
               <p className="font-semibold text-stone-900">{item.purity}</p>

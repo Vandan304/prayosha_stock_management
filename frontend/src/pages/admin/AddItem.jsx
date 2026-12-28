@@ -6,6 +6,7 @@ import { createItem } from '../../services/itemService';
 
 const PURITIES = ['18K', '19K', '20K', '21K', '22K', '23K'];
 const JEWELLERY_TYPES = ['Plain Gold', 'Plain Casting', 'Diamond Casting'];
+const isPendalButtiName = (name) => String(name || '').trim().toLowerCase() === 'pendal butti';
 
 export default function AddItem() {
   const navigate = useNavigate();
@@ -21,10 +22,22 @@ export default function AddItem() {
     size: '',
     grossWeight: '',
     netWeight: '',
+    pendalGrossWeight: '',
+    pendalNetWeight: '',
+    buttiGrossWeight: '',
+    buttiNetWeight: '',
     purity: '22K',
     rsPrice: '',
     notes: '',
   });
+
+  const isPB = isPendalButtiName(form.objectName);
+  const pbTotalGross = (
+    (Number(form.pendalGrossWeight) || 0) + (Number(form.buttiGrossWeight) || 0)
+  ).toFixed(3);
+  const pbTotalNet = (
+    (Number(form.pendalNetWeight) || 0) + (Number(form.buttiNetWeight) || 0)
+  ).toFixed(3);
 
   useEffect(() => {
     fetchCategories({ isActive: true })
@@ -51,22 +64,73 @@ export default function AddItem() {
       setError('Please select a Jewellery Type.');
       return;
     }
-    if (!Number.isFinite(gross) || gross <= 0) {
-      setError('Gross Weight must be greater than zero.');
-      return;
-    }
-    if (!Number.isFinite(net) || net <= 0) {
-      setError('Net Weight must be greater than zero.');
-      return;
-    }
-    if (net > gross) {
-      setError('Net Weight cannot exceed Gross Weight.');
-      return;
-    }
+    let payload;
+    if (isPB) {
+      const pG = Number(form.pendalGrossWeight);
+      const pN = Number(form.pendalNetWeight);
+      const bG = Number(form.buttiGrossWeight);
+      const bN = Number(form.buttiNetWeight);
 
-    setSubmitting(true);
-    try {
-      const item = await createItem({
+      if (form.pendalGrossWeight === '' || !Number.isFinite(pG) || pG < 0) {
+        setError('Pendal Gross Weight must be a valid non-negative number.');
+        return;
+      }
+      if (form.pendalNetWeight === '' || !Number.isFinite(pN) || pN < 0) {
+        setError('Pendal Net Weight must be a valid non-negative number.');
+        return;
+      }
+      if (pN > pG) {
+        setError('Pendal Net Weight cannot exceed Pendal Gross Weight.');
+        return;
+      }
+      if (form.buttiGrossWeight === '' || !Number.isFinite(bG) || bG < 0) {
+        setError('Butti Gross Weight must be a valid non-negative number.');
+        return;
+      }
+      if (form.buttiNetWeight === '' || !Number.isFinite(bN) || bN < 0) {
+        setError('Butti Net Weight must be a valid non-negative number.');
+        return;
+      }
+      if (bN > bG) {
+        setError('Butti Net Weight cannot exceed Butti Gross Weight.');
+        return;
+      }
+      const totalG = Number((pG + bG).toFixed(3));
+      const totalN = Number((pN + bN).toFixed(3));
+      if (totalG <= 0 || totalN <= 0) {
+        setError('Combined Pendal Butti weights must be greater than zero.');
+        return;
+      }
+      payload = {
+        objectName: form.objectName.trim(),
+        category: form.category,
+        jewelleryType: form.jewelleryType,
+        size: form.size.trim(),
+        pendalGrossWeight: Number(pG.toFixed(3)),
+        pendalNetWeight: Number(pN.toFixed(3)),
+        buttiGrossWeight: Number(bG.toFixed(3)),
+        buttiNetWeight: Number(bN.toFixed(3)),
+        grossWeight: totalG,
+        netWeight: totalN,
+        purity: form.purity,
+        is916: form.purity === '22K',
+        rsPrice: form.rsPrice.trim() === '' ? null : Number(form.rsPrice),
+        notes: form.notes.trim(),
+      };
+    } else {
+      if (!Number.isFinite(gross) || gross <= 0) {
+        setError('Gross Weight must be greater than zero.');
+        return;
+      }
+      if (!Number.isFinite(net) || net <= 0) {
+        setError('Net Weight must be greater than zero.');
+        return;
+      }
+      if (net > gross) {
+        setError('Net Weight cannot exceed Gross Weight.');
+        return;
+      }
+      payload = {
         objectName: form.objectName.trim(),
         category: form.category,
         jewelleryType: form.jewelleryType,
@@ -77,7 +141,12 @@ export default function AddItem() {
         is916: form.purity === '22K',
         rsPrice: form.rsPrice.trim() === '' ? null : Number(form.rsPrice),
         notes: form.notes.trim(),
-      });
+      };
+    }
+
+    setSubmitting(true);
+    try {
+      const item = await createItem(payload);
       setCreatedItem(item);
     } catch (err) {
       setError(err?.response?.data?.message || 'Failed to add jewellery item.');
@@ -255,37 +324,134 @@ export default function AddItem() {
             />
           </div>
 
-          <div>
-            <label className="mb-1 block text-xs font-medium text-stone-700">
-              Gross Weight (grams) *
-            </label>
-            <input
-              type="number"
-              step="0.001"
-              min="0.001"
-              required
-              value={form.grossWeight}
-              onChange={(e) => setForm({ ...form, grossWeight: e.target.value })}
-              placeholder="0.000"
-              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-amber-600 focus:outline-none"
-            />
-          </div>
+          {isPB ? (
+            <div className="sm:col-span-2 grid gap-4 rounded-xl border border-amber-200 bg-amber-50/50 p-4 sm:grid-cols-2">
+              <div className="sm:col-span-2 text-xs font-semibold uppercase tracking-wide text-amber-800">
+                Pendal Details
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-stone-700">
+                  Pendal Gross Weight (g) *
+                </label>
+                <input
+                  type="number"
+                  step="0.001"
+                  min="0"
+                  required
+                  value={form.pendalGrossWeight}
+                  onChange={(e) => setForm({ ...form, pendalGrossWeight: e.target.value })}
+                  placeholder="0.000"
+                  className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm focus:border-amber-600 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-stone-700">
+                  Pendal Net Weight (g) *
+                </label>
+                <input
+                  type="number"
+                  step="0.001"
+                  min="0"
+                  required
+                  value={form.pendalNetWeight}
+                  onChange={(e) => setForm({ ...form, pendalNetWeight: e.target.value })}
+                  placeholder="0.000"
+                  className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm focus:border-amber-600 focus:outline-none"
+                />
+              </div>
 
-          <div>
-            <label className="mb-1 block text-xs font-medium text-stone-700">
-              Net Weight (grams) *
-            </label>
-            <input
-              type="number"
-              step="0.001"
-              min="0.001"
-              required
-              value={form.netWeight}
-              onChange={(e) => setForm({ ...form, netWeight: e.target.value })}
-              placeholder="0.000"
-              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-amber-600 focus:outline-none"
-            />
-          </div>
+              <div className="sm:col-span-2 pt-1 text-xs font-semibold uppercase tracking-wide text-amber-800">
+                Butti Details
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-stone-700">
+                  Butti Gross Weight (g) *
+                </label>
+                <input
+                  type="number"
+                  step="0.001"
+                  min="0"
+                  required
+                  value={form.buttiGrossWeight}
+                  onChange={(e) => setForm({ ...form, buttiGrossWeight: e.target.value })}
+                  placeholder="0.000"
+                  className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm focus:border-amber-600 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-stone-700">
+                  Butti Net Weight (g) *
+                </label>
+                <input
+                  type="number"
+                  step="0.001"
+                  min="0"
+                  required
+                  value={form.buttiNetWeight}
+                  onChange={(e) => setForm({ ...form, buttiNetWeight: e.target.value })}
+                  placeholder="0.000"
+                  className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm focus:border-amber-600 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-stone-600">
+                  Total Gross Weight (Auto)
+                </label>
+                <input
+                  type="text"
+                  readOnly
+                  value={`${pbTotalGross} g`}
+                  className="w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm font-semibold text-amber-900"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-stone-600">
+                  Total Net Weight (Auto)
+                </label>
+                <input
+                  type="text"
+                  readOnly
+                  value={`${pbTotalNet} g`}
+                  className="w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm font-semibold text-amber-900"
+                />
+              </div>
+            </div>
+          ) : (
+            <>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-stone-700">
+                  Gross Weight (grams) *
+                </label>
+                <input
+                  type="number"
+                  step="0.001"
+                  min="0.001"
+                  required
+                  value={form.grossWeight}
+                  onChange={(e) => setForm({ ...form, grossWeight: e.target.value })}
+                  placeholder="0.000"
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-amber-600 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-stone-700">
+                  Net Weight (grams) *
+                </label>
+                <input
+                  type="number"
+                  step="0.001"
+                  min="0.001"
+                  required
+                  value={form.netWeight}
+                  onChange={(e) => setForm({ ...form, netWeight: e.target.value })}
+                  placeholder="0.000"
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-amber-600 focus:outline-none"
+                />
+              </div>
+            </>
+          )}
 
           <div>
             <label className="mb-1 block text-xs font-medium text-stone-700">
