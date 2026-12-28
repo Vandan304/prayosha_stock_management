@@ -6,8 +6,23 @@ import JewelleryType, { normalizeJewelleryTypeName } from '../models/JewelleryTy
 const router = Router();
 router.use(protect, authorizeAdmin);
 
+const DEFAULT_JEWELLERY_TYPES = ['Plain Gold', 'Plain Casting', 'Diamond Casting'];
+
+const ensureDefaultJewelleryTypes = async () => {
+  const count = await JewelleryType.countDocuments();
+  if (count > 0) return;
+  for (const name of DEFAULT_JEWELLERY_TYPES) {
+    const normalizedName = normalizeJewelleryTypeName(name);
+    const exists = await JewelleryType.findOne({ normalizedName });
+    if (!exists) {
+      await JewelleryType.create({ name, normalizedName, isActive: true });
+    }
+  }
+};
+
 router.get('/', async (req, res, next) => {
   try {
+    await ensureDefaultJewelleryTypes();
     const filter = {};
     if (req.query.active === 'true') {
       filter.isActive = true;
