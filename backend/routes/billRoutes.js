@@ -17,6 +17,12 @@ router.use(protect, authorizeAdmin);
 const round3 = (v) => Number((Number(v) || 0).toFixed(3));
 const round2 = (v) => Number((Number(v) || 0).toFixed(2));
 
+const getPendalButtiBillName = (component) => {
+  if (component === 'PENDAL') return 'Pendal Butti Set Only Pendal';
+  if (component === 'BUTTI') return 'Pendal Butti Set Only Butti';
+  return 'Pendal Butti Set';
+};
+
 const getBasePurityValue = (purity) => {
   const p = String(purity || '').trim().toUpperCase();
   if (p === '22K') return 92;
@@ -166,7 +172,9 @@ const buildBillItemsAndTotals = async (rawItems = []) => {
       item: dbItem._id,
       objectId: dbItem.objectId,
       qrToken: dbItem.qrToken || '',
-      itemDescription: row.itemDescription?.trim() || dbItem.objectName,
+      itemDescription: isPB
+        ? getPendalButtiBillName(component)
+        : row.itemDescription?.trim() || dbItem.objectName,
       categoryId: dbItem.category?._id || dbItem.category,
       categoryName: dbItem.category?.name || dbItem.categoryNameSnapshot,
       jewelleryType: dbItem.jewelleryType || row.jewelleryType || '',

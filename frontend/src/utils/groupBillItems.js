@@ -9,10 +9,11 @@ const normalize = (v) =>
 
 export const getBillGroupKey = (item) => {
   const category = normalize(item.categoryName || item.category || item.itemDescription || item.objectName || '');
+  const component = normalize(item.component || '');
   const jewelleryType = normalize(item.jewelleryType || '');
   const purity = normalize(item.purity || '');
   const touch = Number(item.touch || 0);
-  return `${category}|${jewelleryType}|${purity}|${touch}`;
+  return `${category}|${component}|${jewelleryType}|${purity}|${touch}`;
 };
 
 /**

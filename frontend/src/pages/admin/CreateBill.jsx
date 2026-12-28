@@ -132,7 +132,7 @@ export default function CreateBill() {
         const bStatus = scannedItem.buttiStatus || 'AVAILABLE';
         if (pStatus === 'SOLD' && bStatus === 'SOLD') {
           setScanError(
-            'This Pendal Butti item has been completely sold. No components are available.'
+            'This Pendal Butti Set has been completely sold. No components are available for billing.'
           );
           return;
         }
@@ -255,12 +255,19 @@ export default function CreateBill() {
     const lessWeight = round3(Math.max(0, grossWeight - netWeight));
     const fineWeight = computeFine(netWeight, touch, 0);
 
+    const itemDescription =
+      compUpper === 'PENDAL'
+        ? 'Pendal Butti Set Only Pendal'
+        : compUpper === 'BUTTI'
+          ? 'Pendal Butti Set Only Butti'
+          : 'Pendal Butti Set';
+
     const newRow = {
       srNo: items.length + 1,
       item: scannedItem.id,
       objectId: scannedItem.objectId,
       qrToken: scannedItem.qrToken || '',
-      itemDescription: scannedItem.objectName,
+      itemDescription,
       categoryName: scannedItem.category,
       jewelleryType: scannedItem.jewelleryType || '',
       pcs: 1,
@@ -279,7 +286,7 @@ export default function CreateBill() {
 
     setItems((prev) => [...prev, newRow]);
     setScanSuccess(
-      `Added ${scannedItem.objectId} — ${compUpper === 'BOTH' ? 'BOTH (PENDAL + BUTTI)' : `ONLY ${compUpper}`} (${grossWeight.toFixed(3)} g Gross / ${netWeight.toFixed(3)} g Net · ${purity}) — enter Wst.`
+      `Added ${scannedItem.objectId} — ${itemDescription} (${grossWeight.toFixed(3)} g Gross / ${netWeight.toFixed(3)} g Net · ${purity}) — enter Wst.`
     );
     setPendingPBItem(null);
   };
@@ -1158,7 +1165,7 @@ export default function CreateBill() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:hidden">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-lg font-bold text-stone-900">Select Component to Sell</h3>
+              <h3 className="text-lg font-bold text-stone-900">Select Pendal Butti Component</h3>
               <button
                 type="button"
                 onClick={() => setPendingPBItem(null)}
@@ -1216,16 +1223,6 @@ export default function CreateBill() {
             </div>
 
             <div className="mt-5 flex flex-wrap justify-end gap-2">
-              {(pendingPBItem.pendalStatus || 'AVAILABLE') !== 'SOLD' &&
-                (pendingPBItem.buttiStatus || 'AVAILABLE') !== 'SOLD' && (
-                  <button
-                    type="button"
-                    onClick={() => handleSelectPBComponent('BOTH')}
-                    className="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white hover:bg-emerald-800"
-                  >
-                    Both
-                  </button>
-                )}
               {(pendingPBItem.pendalStatus || 'AVAILABLE') !== 'SOLD' && (
                 <button
                   type="button"
@@ -1244,6 +1241,16 @@ export default function CreateBill() {
                   Only Butti
                 </button>
               )}
+              {(pendingPBItem.pendalStatus || 'AVAILABLE') !== 'SOLD' &&
+                (pendingPBItem.buttiStatus || 'AVAILABLE') !== 'SOLD' && (
+                  <button
+                    type="button"
+                    onClick={() => handleSelectPBComponent('BOTH')}
+                    className="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white hover:bg-emerald-800"
+                  >
+                    Both
+                  </button>
+                )}
             </div>
           </div>
         </div>
