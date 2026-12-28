@@ -313,39 +313,30 @@ router.get('/', async (req, res, next) => {
     const limitNum = Math.min(200, Math.max(1, parseInt(limit, 10) || 50));
     const skip = (pageNum - 1) * limitNum;
 
-    const [bills, total, agg] = await Promise.all([
+    const [bills, total, allMatchingBills] = await Promise.all([
       Bill.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limitNum),
       Bill.countDocuments(filter),
-      Bill.aggregate([
-        { $match: filter },
-        {
-          $group: {
-            _id: null,
-            totalBills: { $sum: 1 },
-            totalFine22K: { $sum: { $ifNull: ['$totalFine22K', 0] } },
-            totalFine18K: { $sum: { $ifNull: ['$totalFine18K', 0] } },
-            combinedTotalFine: { $sum: { $ifNull: ['$totalFineWeight', 0] } },
-            totalAmount: { $sum: { $ifNull: ['$subTotal', '$totalAmount'] } },
-          },
-        },
-      ]),
+      Bill.find(filter),
     ]);
 
-    const summary = agg[0]
-      ? {
-          totalBills: agg[0].totalBills,
-          totalFine22K: round3(agg[0].totalFine22K),
-          totalFine18K: round3(agg[0].totalFine18K),
-          combinedTotalFine: round3(agg[0].combinedTotalFine),
-          totalAmount: round2(agg[0].totalAmount),
-        }
-      : {
-          totalBills: 0,
-          totalFine22K: 0,
-          totalFine18K: 0,
-          combinedTotalFine: 0,
-          totalAmount: 0,
-        };
+    let totalFine22K = 0;
+    let totalFine18K = 0;
+    let totalAmount = 0;
+
+    for (const b of allMatchingBills) {
+      if (b.status !== 'Finalized') continue;
+      totalFine22K += Number(b.totalFine22K) || 0;
+      totalFine18K += Number(b.totalFine18K) || 0;
+      totalAmount += Number(b.subTotal ?? b.totalAmount ?? 0) || 0;
+    }
+
+    const summary = {
+      totalBills: total,
+      totalFine22K: round3(totalFine22K),
+      totalFine18K: round3(totalFine18K),
+      combinedTotalFine: round3(totalFine22K + totalFine18K),
+      totalAmount: round2(totalAmount),
+    };
 
     return res.status(200).json({
       success: true,

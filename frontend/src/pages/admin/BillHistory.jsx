@@ -123,19 +123,21 @@ export default function BillHistory() {
         </div>
         <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-3">
           <p className="text-[11px] text-amber-800">Total 22K Fine</p>
-          <p className="text-lg font-bold text-amber-900">{Number(summary.totalFine22K).toFixed(3)} g</p>
+          <p className="text-lg font-bold text-amber-900">{Number(summary.totalFine22K || 0).toFixed(3)} g</p>
         </div>
         <div className="rounded-xl border border-sky-200 bg-sky-50/50 p-3">
           <p className="text-[11px] text-sky-800">Total 18K Fine</p>
-          <p className="text-lg font-bold text-sky-900">{Number(summary.totalFine18K).toFixed(3)} g</p>
+          <p className="text-lg font-bold text-sky-900">{Number(summary.totalFine18K || 0).toFixed(3)} g</p>
         </div>
         <div className="rounded-xl border border-stone-300 bg-white p-3">
-          <p className="text-[11px] text-stone-600">Combined Fine</p>
-          <p className="text-lg font-bold text-stone-900">{Number(summary.combinedTotalFine).toFixed(3)} g</p>
+          <p className="text-[11px] text-stone-600">Combined Total Fine</p>
+          <p className="text-lg font-bold text-stone-900">{Number(summary.combinedTotalFine || 0).toFixed(3)} g</p>
         </div>
         <div className="rounded-xl border border-stone-200 bg-white p-3">
           <p className="text-[11px] text-stone-500">Total Amount</p>
-          <p className="text-lg font-bold text-stone-900">₹ {Number(summary.totalAmount).toFixed(2)}</p>
+          <p className="text-lg font-bold text-stone-900">
+            ₹{Number(summary.totalAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </p>
         </div>
       </div>
 
