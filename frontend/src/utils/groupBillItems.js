@@ -7,13 +7,29 @@ const normalize = (v) =>
     .toUpperCase()
     .replace(/\s+/g, ' ');
 
+export const isPendalButtiBillItem = (item) => {
+  if (item?.isPendalButti) return true;
+  const comp = normalize(item?.component || '');
+  return comp === 'PENDAL' || comp === 'BUTTI' || comp === 'BOTH';
+};
+
+export const getPendalButtiGroupKey = (item) => {
+  const categoryRef = String(
+    item?.categoryId || item?.category?._id || item?.category || item?.categoryName || ''
+  ).trim();
+  const component = normalize(item?.component || 'BOTH');
+  return `PENDAL_BUTTI|${categoryRef}|${component}`;
+};
+
 export const getBillGroupKey = (item) => {
+  if (isPendalButtiBillItem(item)) {
+    return getPendalButtiGroupKey(item);
+  }
   const category = normalize(item.categoryName || item.category || item.itemDescription || item.objectName || '');
-  const component = normalize(item.component || '');
   const jewelleryType = normalize(item.jewelleryType || '');
   const purity = normalize(item.purity || '');
   const touch = Number(item.touch || 0);
-  return `${category}|${component}|${jewelleryType}|${purity}|${touch}`;
+  return `${category}|${jewelleryType}|${purity}|${touch}`;
 };
 
 /**
