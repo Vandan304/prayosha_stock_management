@@ -14,6 +14,7 @@ export default function JewelleryTypes() {
   const [editingId, setEditingId] = useState(null);
   const [editName, setEditName] = useState('');
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [statusTarget, setStatusTarget] = useState(null);
 
   const loadTypes = async (qVal = query) => {
     setLoading(true);
@@ -63,17 +64,23 @@ export default function JewelleryTypes() {
     }
   };
 
-  const handleToggleStatus = async (doc) => {
+  const handleConfirmToggleStatus = async () => {
+    if (!statusTarget) return;
     setError('');
     setSuccess('');
     try {
-      const res = await api.patch(`/jewellery-types/${doc._id}/status`, {
-        isActive: !doc.isActive,
+      const res = await api.patch(`/jewellery-types/${statusTarget._id}/status`, {
+        isActive: !statusTarget.isActive,
       });
+      const updated = res.data?.data;
+      if (updated) {
+        setTypes((prev) => prev.map((t) => (t._id === updated._id ? updated : t)));
+      }
       setSuccess(res.data?.message || 'Status updated successfully.');
-      loadTypes();
+      setStatusTarget(null);
     } catch (err) {
       setError(err?.response?.data?.message || 'Failed to update status.');
+      setStatusTarget(null);
     }
   };
 
@@ -283,7 +290,7 @@ export default function JewelleryTypes() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleToggleStatus(t)}
+                          onClick={() => setStatusTarget(t)}
                           className={`rounded border px-2.5 py-1 text-xs font-medium ${
                             t.isActive
                               ? 'border-amber-300 text-amber-800 hover:bg-amber-50'
@@ -317,6 +324,19 @@ export default function JewelleryTypes() {
         confirmLabel="Delete"
         onConfirm={handleConfirmDelete}
         onCancel={() => setDeleteTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(statusTarget)}
+        title={statusTarget?.isActive ? 'Deactivate Jewellery Type?' : 'Activate Jewellery Type?'}
+        message={
+          statusTarget?.isActive
+            ? `Jewellery Type: ${statusTarget.name} | Current Status: ACTIVE | New Status: INACTIVE. This jewellery type will no longer be available for new jewellery entries. Existing inventory records will remain unchanged.`
+            : `Jewellery Type: ${statusTarget?.name} | Current Status: INACTIVE | New Status: ACTIVE. This jewellery type will become available for new jewellery entries.`
+        }
+        confirmLabel={statusTarget?.isActive ? 'Confirm Deactivation' : 'Confirm Activation'}
+        onConfirm={handleConfirmToggleStatus}
+        onCancel={() => setStatusTarget(null)}
       />
     </div>
   );

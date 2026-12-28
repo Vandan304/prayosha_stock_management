@@ -41,16 +41,14 @@ router.get('/', async (req, res, next) => {
     const { activeOnly, q } = req.query;
     const filter = {};
     if (activeOnly === 'true') filter.isActive = true;
-    if (q && String(q).trim()) {
-      const escaped = String(q)
-        .trim()
-        .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      filter.name = new RegExp(escaped, 'i');
-    }
-    const types = await JewelleryType.find(filter).sort({
+    let types = await JewelleryType.find(filter).sort({
       isProtected: -1,
       createdAt: 1,
     });
+    if (q && String(q).trim()) {
+      const needle = normalizeTypeName(q);
+      types = types.filter((t) => normalizeTypeName(t.name).includes(needle));
+    }
     return res.status(200).json({ success: true, data: types });
   } catch (error) {
     return next(error);

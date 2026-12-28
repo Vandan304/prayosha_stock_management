@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { applyFieldEncryption } from '../services/mongoEncryptionPlugin.js';
 
 export const PROTECTED_JEWELLERY_TYPES = [
   'Plain Gold',
@@ -41,6 +42,11 @@ const jewelleryTypeSchema = new mongoose.Schema(
     collection: 'JewelleryTypes',
   }
 );
+
+applyFieldEncryption(jewelleryTypeSchema, {
+  collection: 'JewelleryTypes',
+  fields: ['name'],
+});
 
 let defaultsEnsured = false;
 
