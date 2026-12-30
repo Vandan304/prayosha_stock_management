@@ -74,11 +74,25 @@ const computeChuniEntries = (rawEntries = []) => {
   let totalChuniFine = 0;
   for (let i = 0; i < rawEntries.length; i += 1) {
     const entry = rawEntries[i];
-    const gram = Number(entry?.gram);
+    const hasGross = entry?.grossWeight !== undefined && entry?.grossWeight !== null && entry?.grossWeight !== '';
+    const hasNet = entry?.netWeight !== undefined && entry?.netWeight !== null && entry?.netWeight !== '';
+    const legacyGram = Number(entry?.gram);
+    const grossWeight = hasGross ? Number(entry.grossWeight) : legacyGram;
+    const netWeight = hasNet ? Number(entry.netWeight) : legacyGram;
     const touch = Number(entry?.touch);
     const wastage = Number(entry?.wastage);
-    if (!Number.isFinite(gram) || gram <= 0) {
-      const err = new Error('Chuni Gram must be a number greater than 0.');
+    if (!Number.isFinite(grossWeight) || grossWeight <= 0) {
+      const err = new Error('Chuni Gross Weight must be a number greater than 0.');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (!Number.isFinite(netWeight) || netWeight <= 0) {
+      const err = new Error('Chuni Net Weight must be a number greater than 0.');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (netWeight > grossWeight) {
+      const err = new Error('Chuni Net Weight cannot exceed Gross Weight.');
       err.statusCode = 400;
       throw err;
     }
@@ -92,9 +106,15 @@ const computeChuniEntries = (rawEntries = []) => {
       err.statusCode = 400;
       throw err;
     }
-    const fineWeight = round3((gram * (touch + wastage)) / 100);
+    const lessWeight = round3(Math.max(0, grossWeight - netWeight));
+    const fineWeight = round3((netWeight * (touch + wastage)) / 100);
     chuniEntries.push({
-      gram: round3(gram),
+      entryType: 'CHUNI',
+      description: 'CHUNI',
+      grossWeight: round3(grossWeight),
+      netWeight: round3(netWeight),
+      lessWeight,
+      gram: round3(netWeight),
       touch: Number(touch.toFixed(3)),
       wastage: Number(wastage.toFixed(3)),
       fineWeight,

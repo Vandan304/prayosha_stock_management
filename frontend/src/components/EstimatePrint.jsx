@@ -115,26 +115,35 @@ function EstimateCopy({ bill }) {
                     ))}
                     {isLastPage &&
                       Array.isArray(bill.chuniEntries) &&
-                      bill.chuniEntries.map((c, cIdx) => (
-                        <tr key={`chuni-${cIdx}`} className="border-b border-stone-300">
-                          <td className="border-r border-black px-0.5 py-1 text-center" />
-                          <td className="border-r border-black px-1 py-1 leading-tight font-semibold">
-                            CHUNI
-                          </td>
-                          <td className="border-r border-black px-0.5 py-1" />
-                          <td className="border-r border-black px-0.5 py-1" />
-                          <td className="border-r border-black px-0.5 py-1" />
-                          <td className="border-r border-black px-0.5 py-1" />
-                          <td className="border-r border-black px-0.5 py-1" />
-                          <td className="border-r border-black px-0.5 py-1" />
-                          <td className="border-r border-black px-0.5 py-1" />
-                          <td className="border-r border-black px-0.5 py-1" />
-                          <td className="border-r border-black px-0.5 py-1 text-right font-semibold">
-                            {Number(c.fineWeight || 0).toFixed(3)}
-                          </td>
-                          <td className="px-0.5 py-1" />
-                        </tr>
-                      ))}
+                      bill.chuniEntries.map((c, cIdx) => {
+                        const chuniGross = Number(c.grossWeight ?? c.gram ?? 0);
+                        const chuniNet = Number(c.netWeight ?? c.gram ?? 0);
+                        const chuniLess = Number(
+                          c.lessWeight !== undefined && c.lessWeight !== null
+                            ? c.lessWeight
+                            : Math.max(0, chuniGross - chuniNet)
+                        );
+                        return (
+                          <tr key={`chuni-${cIdx}`} className="border-b border-stone-300">
+                            <td className="border-r border-black px-0.5 py-1 text-center" />
+                            <td className="border-r border-black px-1 py-1 leading-tight font-semibold">
+                              CHUNI
+                            </td>
+                            <td className="border-r border-black px-0.5 py-1 text-center">-</td>
+                            <td className="border-r border-black px-0.5 py-1 text-center">-</td>
+                            <td className="border-r border-black px-0.5 py-1 text-right">{chuniGross.toFixed(3)}</td>
+                            <td className="border-r border-black px-0.5 py-1 text-right">{chuniLess.toFixed(3)}</td>
+                            <td className="border-r border-black px-0.5 py-1 text-right">{chuniNet.toFixed(3)}</td>
+                            <td className="border-r border-black px-0.5 py-1 text-center">-</td>
+                            <td className="border-r border-black px-0.5 py-1 text-right">{Number(c.touch || 0).toFixed(0)}</td>
+                            <td className="border-r border-black px-0.5 py-1 text-right">{Number(c.wastage || 0).toFixed(3)}</td>
+                            <td className="border-r border-black px-0.5 py-1 text-right font-semibold">
+                              {Number(c.fineWeight || 0).toFixed(3)}
+                            </td>
+                            <td className="px-0.5 py-1 text-center">-</td>
+                          </tr>
+                        );
+                      })}
                   </tbody>
                 </table>
               </div>
