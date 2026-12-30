@@ -50,7 +50,7 @@ export const computeSupplierGoldLedger = async (supplierId) => {
 
   const rawEvents = [];
 
-  if (openingGoldBalance !== 0) {
+  if (openingGoldBalance > 0) {
     rawEvents.push({
       sortDate: new Date(supplier.createdAt || 0).getTime(),
       sortOrder: 0,
@@ -58,9 +58,9 @@ export const computeSupplierGoldLedger = async (supplierId) => {
       transactionId: 'OPENING',
       date: supplier.createdAt,
       transactionType: 'Opening Balance',
-      description: 'Opening fine',
-      fineIn: openingGoldBalance > 0 ? openingGoldBalance : 0,
-      fineOut: openingGoldBalance < 0 ? Math.abs(openingGoldBalance) : 0,
+      description: 'Opening fine given',
+      fineIn: 0,
+      fineOut: openingGoldBalance,
       notes: '',
       createdBy: '',
     });
@@ -132,7 +132,7 @@ export const computeSupplierGoldLedger = async (supplierId) => {
   });
 
   const currentGoldBalance = round3(
-    openingGoldBalance + totalFineReceived - totalFineGiven
+    totalFineReceived - (openingGoldBalance + totalFineGiven)
   );
 
   return {
@@ -236,8 +236,8 @@ export const createSupplier = async (payload, adminId) => {
   let openingGoldBalance = 0;
   if (rawOpening !== undefined && rawOpening !== null && String(rawOpening).trim() !== '') {
     const parsed = Number(rawOpening);
-    if (!Number.isFinite(parsed)) {
-      throw createError('Opening Gold Balance must be a valid number.', 400);
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      throw createError('Opening Gold Balance must be a valid non-negative number.', 400);
     }
     openingGoldBalance = round3(parsed);
   }
@@ -331,7 +331,7 @@ export const listSuppliers = async (query = {}) => {
     const openingGoldBalance = round3(sup.openingGoldBalance || 0);
     const totalFineReceived = round3((st.totalFineReceived || 0) + (receivedTxnMap.get(sid) || 0));
     const totalFineGiven = round3(givenMap.get(sid) || 0);
-    const goldBalance = round3(openingGoldBalance + totalFineReceived - totalFineGiven);
+    const goldBalance = round3(totalFineReceived - (openingGoldBalance + totalFineGiven));
     return {
       ...sup,
       totalPurchases: st.totalPurchases,

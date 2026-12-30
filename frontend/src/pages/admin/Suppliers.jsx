@@ -179,7 +179,7 @@ export default function Suppliers() {
           <input placeholder="Business Name" value={form.businessName} onChange={(e) => setForm({ ...form, businessName: e.target.value })} className="rounded-lg border border-stone-300 px-3 py-2 text-sm" />
           <input placeholder="GST Number (optional)" value={form.gstNumber} onChange={(e) => setForm({ ...form, gstNumber: e.target.value })} className="rounded-lg border border-stone-300 px-3 py-2 text-sm uppercase" />
           <input placeholder="City" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} className="rounded-lg border border-stone-300 px-3 py-2 text-sm" />
-          <input type="number" step="0.001" placeholder="Opening Gold Balance (G) (optional)" value={form.openingGoldBalance} onChange={(e) => setForm({ ...form, openingGoldBalance: e.target.value })} className="rounded-lg border border-stone-300 px-3 py-2 text-sm" />
+          <input type="number" step="0.001" min="0" placeholder="Opening Gold Balance (G) — Fine Given (optional)" value={form.openingGoldBalance} onChange={(e) => setForm({ ...form, openingGoldBalance: e.target.value })} className="rounded-lg border border-stone-300 px-3 py-2 text-sm" />
           <div className="sm:col-span-3 flex justify-end">
             <button type="submit" className="rounded-lg bg-stone-800 px-5 py-2 text-sm font-medium text-white hover:bg-stone-900">
               Save Supplier
@@ -241,7 +241,7 @@ export default function Suppliers() {
                       <td className="px-4 py-3 text-right">
                         <div className="inline-flex items-center gap-3">
                           <button type="button" onClick={() => loadSupplierDetails(sup._id)} className="inline-flex items-center gap-1 text-xs font-medium text-stone-700 hover:text-amber-700">
-                            <Eye className="h-3.5 w-3.5" /> Details
+                            <Eye className="h-3.5 w-3.5" /> Gold Balance
                           </button>
                           <button type="button" onClick={() => toggleActive(sup)} className="text-xs font-medium text-amber-700 hover:underline">
                             {sup.isActive ? 'Deactivate' : 'Activate'}
@@ -300,11 +300,7 @@ export default function Suppliers() {
                     </button>
                   </div>
 
-                  <div className="grid gap-3 sm:grid-cols-4">
-                    <div className="rounded-xl border border-stone-200 bg-stone-50 p-3">
-                      <p className="text-[11px] font-medium uppercase text-stone-500">Opening Gold Balance</p>
-                      <p className="mt-1 text-lg font-bold text-stone-900">{summary.openingGoldBalance.toFixed(3)} G</p>
-                    </div>
+                  <div className="grid gap-3 sm:grid-cols-3">
                     <div className="rounded-xl border border-stone-200 bg-stone-50 p-3">
                       <p className="text-[11px] font-medium uppercase text-stone-500">Total Fine Received</p>
                       <p className="mt-1 text-lg font-bold text-emerald-700">{summary.totalFineReceived.toFixed(3)} G</p>
