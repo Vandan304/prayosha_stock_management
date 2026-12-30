@@ -24,6 +24,7 @@ const emptyForm = () => ({
   gstRate: '',
   grossWeight: '',
   netWeight: '',
+  wst: '',
   fineRate: '',
 });
 
@@ -65,6 +66,15 @@ export default function Purchases() {
     return round3(Math.max(0, gw - nw));
   }, [form.grossWeight, form.netWeight]);
 
+  const computedFineWeight = useMemo(() => {
+    const nw = Number(form.netWeight);
+    const wst = form.wst === '' ? 0 : Number(form.wst);
+    if (!Number.isFinite(nw) || nw <= 0 || !Number.isFinite(wst) || wst < 0) {
+      return 0;
+    }
+    return round3((nw * wst) / 100);
+  }, [form.netWeight, form.wst]);
+
   const resetForm = () => {
     setForm(emptyForm());
     setEditingId(null);
@@ -91,11 +101,21 @@ export default function Purchases() {
       return;
     }
 
+    let wstPayload = 0;
+    if (String(form.wst).trim() !== '') {
+      const wstVal = Number(form.wst);
+      if (!Number.isFinite(wstVal) || wstVal < 0) {
+        setError('Wst must be a valid non-negative number.');
+        return;
+      }
+      wstPayload = round3(wstVal);
+    }
+
     let fineRatePayload = null;
     if (String(form.fineRate).trim() !== '') {
       const fr = Number(form.fineRate);
       if (!Number.isFinite(fr) || fr < 0) {
-        setError('Fine Rate must be a valid non-negative number.');
+        setError('Rate must be a valid non-negative number.');
         return;
       }
       fineRatePayload = Number(fr.toFixed(2));
@@ -119,6 +139,7 @@ export default function Purchases() {
         gstRate: gstRatePayload,
         grossWeight: round3(gw),
         netWeight: round3(nw),
+        wst: wstPayload,
         fineRate: fineRatePayload,
       };
       if (editingId) {
@@ -147,6 +168,7 @@ export default function Purchases() {
       gstRate: p.gstRate !== undefined && p.gstRate !== null && Number(p.gstRate) > 0 ? String(p.gstRate) : '',
       grossWeight: String(getPurchaseGross(p)),
       netWeight: String(getPurchaseNet(p)),
+      wst: p.wst !== undefined && p.wst !== null && Number(p.wst) > 0 ? String(p.wst) : '',
       fineRate: p.fineRate !== undefined && p.fineRate !== null ? String(p.fineRate) : '',
     });
     setShowForm(true);
@@ -242,7 +264,7 @@ export default function Purchases() {
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-6">
             <div>
               <label className="mb-1 block text-xs font-semibold text-stone-700">Gross Weight (G) *</label>
               <input
@@ -276,7 +298,25 @@ export default function Purchases() {
               </div>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-stone-700">Fine Rate (Optional)</label>
+              <label className="mb-1 block text-xs font-semibold text-stone-700">Wst (%)</label>
+              <input
+                type="number"
+                step="0.001"
+                min="0"
+                placeholder="e.g., 92.000"
+                value={form.wst}
+                onChange={(e) => setForm({ ...form, wst: e.target.value })}
+                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-amber-600 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-stone-700">Fine (G) (Auto)</label>
+              <div className="w-full rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900">
+                {computedFineWeight.toFixed(3)}
+              </div>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-stone-700">Rate / Charges (Optional)</label>
               <input
                 type="number"
                 step="0.01"
@@ -312,13 +352,15 @@ export default function Purchases() {
                 <th className="px-4 py-3 text-right">Gross Weight (G)</th>
                 <th className="px-4 py-3 text-right">Net Weight (G)</th>
                 <th className="px-4 py-3 text-right">Less Weight (G)</th>
-                <th className="px-4 py-3 text-right">Fine Rate</th>
+                <th className="px-4 py-3 text-right">Wst</th>
+                <th className="px-4 py-3 text-right">Fine (G)</th>
+                <th className="px-4 py-3 text-right">Rate</th>
                 <th className="px-4 py-3 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100">
               {purchases.length === 0 ? (
-                <tr><td colSpan={9} className="px-4 py-8 text-center text-stone-400">No purchases recorded yet.</td></tr>
+                <tr><td colSpan={11} className="px-4 py-8 text-center text-stone-400">No purchases recorded yet.</td></tr>
               ) : (
                 purchases.map((p) => (
                   <tr key={p._id} className="hover:bg-stone-50">
@@ -329,6 +371,8 @@ export default function Purchases() {
                     <td className="px-4 py-3 text-right">{getPurchaseGross(p).toFixed(3)}</td>
                     <td className="px-4 py-3 text-right">{getPurchaseNet(p).toFixed(3)}</td>
                     <td className="px-4 py-3 text-right font-medium">{getPurchaseLess(p).toFixed(3)}</td>
+                    <td className="px-4 py-3 text-right">{Number(p.wst) > 0 ? Number(p.wst).toFixed(3) : '-'}</td>
+                    <td className="px-4 py-3 text-right font-semibold text-amber-800">{Number(p.fineWeight || 0).toFixed(3)}</td>
                     <td className="px-4 py-3 text-right">{formatFineRate(p.fineRate)}</td>
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex items-center gap-2">
@@ -389,8 +433,16 @@ export default function Purchases() {
                 <span className="text-stone-500">Less Weight (G)</span>
                 <span className="font-semibold text-amber-800">{getPurchaseLess(viewingPurchase).toFixed(3)}</span>
               </div>
+              <div className="flex justify-between border-b border-stone-100 py-1.5">
+                <span className="text-stone-500">Wst</span>
+                <span className="font-medium text-stone-900">{Number(viewingPurchase.wst) > 0 ? Number(viewingPurchase.wst).toFixed(3) : '-'}</span>
+              </div>
+              <div className="flex justify-between border-b border-stone-100 py-1.5">
+                <span className="text-stone-500">Fine (G)</span>
+                <span className="font-semibold text-amber-800">{Number(viewingPurchase.fineWeight || 0).toFixed(3)}</span>
+              </div>
               <div className="flex justify-between py-1.5">
-                <span className="text-stone-500">Fine Rate</span>
+                <span className="text-stone-500">Rate / Charges</span>
                 <span className="font-medium text-stone-900">{formatFineRate(viewingPurchase.fineRate)}</span>
               </div>
             </div>

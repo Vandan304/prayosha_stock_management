@@ -47,12 +47,21 @@ const parsePurchaseWeightsAndRate = (payload = {}) => {
     throw createError('Net Weight cannot be greater than Gross Weight.', 400);
   }
 
+  let wst = 0;
+  if (payload.wst !== undefined && payload.wst !== null && String(payload.wst).trim() !== '') {
+    const parsedWst = Number(payload.wst);
+    if (!Number.isFinite(parsedWst) || parsedWst < 0) {
+      throw createError('Wst must be a valid non-negative number.', 400);
+    }
+    wst = round3(parsedWst);
+  }
+
   let fineRate = null;
   const rawFineRate = payload.fineRate;
   if (rawFineRate !== undefined && rawFineRate !== null && String(rawFineRate).trim() !== '') {
     const parsedFineRate = Number(rawFineRate);
     if (!Number.isFinite(parsedFineRate) || parsedFineRate < 0) {
-      throw createError('Fine Rate must be a valid non-negative number.', 400);
+      throw createError('Rate must be a valid non-negative number.', 400);
     }
     fineRate = round2(parsedFineRate);
   }
@@ -60,11 +69,14 @@ const parsePurchaseWeightsAndRate = (payload = {}) => {
   const gw = round3(grossWeight);
   const nw = round3(netWeight);
   const lw = round3(Math.max(0, gw - nw));
+  const fineWeight = round3((nw * wst) / 100);
 
   return {
     grossWeight: gw,
     netWeight: nw,
     lessWeight: lw,
+    wst,
+    fineWeight,
     fineRate,
   };
 };
@@ -78,7 +90,7 @@ export const createPurchase = async (payload, adminId) => {
     notes = '',
   } = payload;
 
-  const { grossWeight, netWeight, lessWeight, fineRate } = parsePurchaseWeightsAndRate(payload);
+  const { grossWeight, netWeight, lessWeight, wst, fineWeight, fineRate } = parsePurchaseWeightsAndRate(payload);
 
   const gstRateNum =
     gstRate === '' || gstRate === undefined || gstRate === null ? 0 : Number(gstRate);
@@ -103,12 +115,16 @@ export const createPurchase = async (payload, adminId) => {
     grossWeight,
     netWeight,
     lessWeight,
+    wst,
+    fineWeight,
     fineRate,
     items: [
       {
         grossWeight,
         netWeight,
         lessWeight,
+        wst,
+        fineWeight,
         fineRate,
         notes: String(notes || '').trim(),
       },
@@ -165,7 +181,7 @@ export const updatePurchase = async (purchaseId, payload, adminId) => {
   const purchase = await Purchase.findById(purchaseId);
   if (!purchase) throw createError('Purchase not found.', 404);
 
-  const { grossWeight, netWeight, lessWeight, fineRate } = parsePurchaseWeightsAndRate(payload);
+  const { grossWeight, netWeight, lessWeight, wst, fineWeight, fineRate } = parsePurchaseWeightsAndRate(payload);
 
   if (payload.gstRate !== undefined) {
     const gstRateNum =
@@ -196,6 +212,8 @@ export const updatePurchase = async (purchaseId, payload, adminId) => {
   purchase.grossWeight = grossWeight;
   purchase.netWeight = netWeight;
   purchase.lessWeight = lessWeight;
+  purchase.wst = wst;
+  purchase.fineWeight = fineWeight;
   purchase.fineRate = fineRate;
   purchase.totalGrossWeight = grossWeight;
   purchase.totalNetWeight = netWeight;
