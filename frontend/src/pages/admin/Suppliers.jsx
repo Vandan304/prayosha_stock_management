@@ -179,7 +179,7 @@ export default function Suppliers() {
           <input placeholder="Business Name" value={form.businessName} onChange={(e) => setForm({ ...form, businessName: e.target.value })} className="rounded-lg border border-stone-300 px-3 py-2 text-sm" />
           <input placeholder="GST Number (optional)" value={form.gstNumber} onChange={(e) => setForm({ ...form, gstNumber: e.target.value })} className="rounded-lg border border-stone-300 px-3 py-2 text-sm uppercase" />
           <input placeholder="City" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} className="rounded-lg border border-stone-300 px-3 py-2 text-sm" />
-          <input type="number" step="0.001" min="0" placeholder="Opening Gold Balance (G) — Fine Given (optional)" value={form.openingGoldBalance} onChange={(e) => setForm({ ...form, openingGoldBalance: e.target.value })} className="rounded-lg border border-stone-300 px-3 py-2 text-sm" />
+          <input type="number" step="0.001" min="0" placeholder="How much fine you give to the supplier (G) (optional)" value={form.openingGoldBalance} onChange={(e) => setForm({ ...form, openingGoldBalance: e.target.value })} className="rounded-lg border border-stone-300 px-3 py-2 text-sm" />
           <div className="sm:col-span-3 flex justify-end">
             <button type="submit" className="rounded-lg bg-stone-800 px-5 py-2 text-sm font-medium text-white hover:bg-stone-900">
               Save Supplier

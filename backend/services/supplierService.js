@@ -237,7 +237,7 @@ export const createSupplier = async (payload, adminId) => {
   if (rawOpening !== undefined && rawOpening !== null && String(rawOpening).trim() !== '') {
     const parsed = Number(rawOpening);
     if (!Number.isFinite(parsed) || parsed < 0) {
-      throw createError('Opening Gold Balance must be a valid non-negative number.', 400);
+      throw createError('Fine given to supplier must be a valid non-negative number.', 400);
     }
     openingGoldBalance = round3(parsed);
   }
