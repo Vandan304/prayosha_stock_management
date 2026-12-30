@@ -33,176 +33,90 @@ const nextCode = async (prefix, Model, field, pad = 4) => {
   throw new Error(`Unable to generate unique ${prefix} code.`);
 };
 
+const parsePurchaseWeightsAndRate = (payload = {}) => {
+  const grossWeight = Number(payload.grossWeight);
+  const netWeight = Number(payload.netWeight);
+
+  if (!Number.isFinite(grossWeight) || grossWeight <= 0) {
+    throw createError('Gross Weight is required and must be greater than zero.', 400);
+  }
+  if (!Number.isFinite(netWeight) || netWeight <= 0) {
+    throw createError('Net Weight is required and must be greater than zero.', 400);
+  }
+  if (netWeight > grossWeight) {
+    throw createError('Net Weight cannot be greater than Gross Weight.', 400);
+  }
+
+  let fineRate = null;
+  const rawFineRate = payload.fineRate;
+  if (rawFineRate !== undefined && rawFineRate !== null && String(rawFineRate).trim() !== '') {
+    const parsedFineRate = Number(rawFineRate);
+    if (!Number.isFinite(parsedFineRate) || parsedFineRate < 0) {
+      throw createError('Fine Rate must be a valid non-negative number.', 400);
+    }
+    fineRate = round2(parsedFineRate);
+  }
+
+  const gw = round3(grossWeight);
+  const nw = round3(netWeight);
+  const lw = round3(Math.max(0, gw - nw));
+
+  return {
+    grossWeight: gw,
+    netWeight: nw,
+    lessWeight: lw,
+    fineRate,
+  };
+};
+
 export const createPurchase = async (payload, adminId) => {
   const {
     supplierId,
     purchaseDate,
     supplierInvoiceNumber = '',
-    items: rawItems,
-    gstRate = 0,
-    purchaseDiscount = 0,
     notes = '',
   } = payload;
 
-  if (!mongoose.Types.ObjectId.isValid(supplierId)) {
-    throw createError('Valid supplier is required.', 400);
-  }
-  const supplier = await Supplier.findById(supplierId);
-  if (!supplier || !supplier.isActive) {
-    throw createError('Active supplier not found.', 404);
-  }
+  const { grossWeight, netWeight, lessWeight, fineRate } = parsePurchaseWeightsAndRate(payload);
 
-  if (!Array.isArray(rawItems) || rawItems.length === 0) {
-    throw createError('At least one jewellery item is required.', 400);
-  }
-
-  // Validate all rows BEFORE creating any stock record
-  const validatedRows = [];
-  for (const row of rawItems) {
-    if (!mongoose.Types.ObjectId.isValid(row.category)) {
-      throw createError('Invalid category in purchase item.', 400);
-    }
-    const category = await Category.findById(row.category);
-    if (!category || !category.isActive) {
-      throw createError('Category not found or inactive.', 400);
-    }
-
-    const grossWeight = round3(row.grossWeight);
-    const netWeight = round3(row.netWeight);
-    if (!Number.isFinite(grossWeight) || grossWeight <= 0) {
-      throw createError('Gross weight must be greater than zero.', 400);
-    }
-    if (!Number.isFinite(netWeight) || netWeight <= 0 || netWeight > grossWeight) {
-      throw createError('Net weight must be > 0 and cannot exceed gross weight.', 400);
-    }
-
-    const purity = String(row.purity || '').trim().toUpperCase();
-    if (!ALLOWED_PURITIES.includes(purity)) {
-      throw createError(`Invalid purity "${purity}".`, 400);
-    }
-
-    const purchaseRate = Number(row.purchaseRate);
-    if (!Number.isFinite(purchaseRate) || purchaseRate < 0) {
-      throw createError('Purchase rate must be zero or greater.', 400);
-    }
-
-    const rateUnit = row.rateUnit === 'per_item' ? 'per_item' : 'per_gram';
-    const weightBasis = row.weightBasis === 'gross' ? 'gross' : 'net';
-    const makingCharges = round2(row.makingCharges);
-    const otherCharges = round2(row.otherCharges);
-    const discount = round2(row.discount);
-
-    const baseAmount =
-      rateUnit === 'per_item'
-        ? purchaseRate
-        : (weightBasis === 'gross' ? grossWeight : netWeight) * purchaseRate;
-    const itemTotal = round2(Math.max(0, baseAmount + makingCharges + otherCharges - discount));
-
-    validatedRows.push({
-      category,
-      size: String(row.size || '').trim(),
-      grossWeight,
-      netWeight,
-      purity,
-      rateUnit,
-      weightBasis,
-      purchaseRate: round2(purchaseRate),
-      makingCharges,
-      otherCharges,
-      discount,
-      itemTotal,
-      notes: String(row.notes || '').trim(),
-    });
+  let supplier = null;
+  if (supplierId && mongoose.Types.ObjectId.isValid(supplierId)) {
+    supplier = await Supplier.findById(supplierId);
   }
 
   const purchaseNumber = await nextCode('PUR', Purchase, 'purchaseNumber', 4);
-  const purchaseItems = [];
-  let totalGrossWeight = 0;
-  let totalNetWeight = 0;
-  let subtotal = 0;
-
-  for (const row of validatedRows) {
-    const [objectId, qrToken] = await Promise.all([
-      generateObjectId(row.category.prefix),
-      generateUniqueQrToken(),
-    ]);
-
-    const item = await Item.create({
-      objectId,
-      qrToken,
-      objectName: row.category.name.trim(),
-      category: row.category._id,
-      categoryNameSnapshot: row.category.name,
-      categoryPrefixSnapshot: row.category.prefix,
-      size: row.size,
-      grossWeight: row.grossWeight,
-      netWeight: row.netWeight,
-      purity: row.purity,
-      is916: row.purity === '22K',
-      status: 'Available',
-      notes: row.notes || `Purchased under ${purchaseNumber}`,
-      createdBy: adminId,
-      updatedBy: adminId,
-    });
-
-    await recordStockMovement({
-      item,
-      movementType: 'Stock Added',
-      previousStatus: null,
-      newStatus: 'Available',
-      reason: `Purchase ${purchaseNumber} from ${supplier.name}`,
-      performedBy: adminId,
-    });
-
-    totalGrossWeight = round3(totalGrossWeight + row.grossWeight);
-    totalNetWeight = round3(totalNetWeight + row.netWeight);
-    subtotal = round2(subtotal + row.itemTotal);
-
-    purchaseItems.push({
-      item: item._id,
-      objectId: item.objectId,
-      objectName: item.objectName,
-      category: row.category._id,
-      categoryName: row.category.name,
-      size: row.size,
-      grossWeight: row.grossWeight,
-      netWeight: row.netWeight,
-      purity: row.purity,
-      rateUnit: row.rateUnit,
-      weightBasis: row.weightBasis,
-      purchaseRate: row.purchaseRate,
-      makingCharges: row.makingCharges,
-      otherCharges: row.otherCharges,
-      discount: row.discount,
-      itemTotal: row.itemTotal,
-      notes: row.notes,
-    });
-  }
-
-  const gstRateNum = Math.max(0, Number(gstRate) || 0);
-  const purchaseDiscountNum = Math.max(0, round2(purchaseDiscount));
-  const taxable = Math.max(0, subtotal - purchaseDiscountNum);
-  const taxAmount = round2((taxable * gstRateNum) / 100);
-  const totalAmount = round2(taxable + taxAmount);
 
   const purchase = await Purchase.create({
     purchaseNumber,
     purchaseDate: purchaseDate ? new Date(purchaseDate) : new Date(),
-    supplier: supplier._id,
-    supplierNameSnapshot: supplier.name,
-    supplierCodeSnapshot: supplier.supplierCode,
+    supplier: supplier ? supplier._id : null,
+    supplierNameSnapshot: supplier ? supplier.name : '',
+    supplierCodeSnapshot: supplier ? supplier.supplierCode : '',
     supplierInvoiceNumber: String(supplierInvoiceNumber || '').trim(),
-    items: purchaseItems,
-    totalGrossWeight,
-    totalNetWeight,
-    subtotal,
-    gstRate: gstRateNum,
-    taxAmount,
-    purchaseDiscount: purchaseDiscountNum,
-    totalAmount,
+    grossWeight,
+    netWeight,
+    lessWeight,
+    fineRate,
+    items: [
+      {
+        grossWeight,
+        netWeight,
+        lessWeight,
+        fineRate,
+        notes: String(notes || '').trim(),
+      },
+    ],
+    totalGrossWeight: grossWeight,
+    totalNetWeight: netWeight,
+    totalLessWeight: lessWeight,
+    subtotal: 0,
+    gstRate: 0,
+    taxAmount: 0,
+    purchaseDiscount: 0,
+    totalAmount: 0,
     amountPaid: 0,
-    balanceDue: totalAmount,
-    paymentStatus: totalAmount === 0 ? 'Paid' : 'Unpaid',
+    balanceDue: 0,
+    paymentStatus: 'Paid',
     status: 'Active',
     notes: String(notes || '').trim(),
     createdBy: adminId,
@@ -215,10 +129,76 @@ export const createPurchase = async (payload, adminId) => {
     performedBy: adminId,
     newData: {
       purchaseNumber: purchase.purchaseNumber,
-      supplier: supplier.name,
-      itemCount: purchaseItems.length,
-      totalAmount: purchase.totalAmount,
+      grossWeight,
+      netWeight,
+      lessWeight,
+      fineRate,
     },
+  });
+
+  return purchase;
+};
+
+export const getPurchaseById = async (purchaseId) => {
+  if (!mongoose.Types.ObjectId.isValid(purchaseId)) {
+    throw createError('Invalid purchase ID.', 400);
+  }
+  const purchase = await Purchase.findById(purchaseId).populate('supplier', 'name supplierCode mobile');
+  if (!purchase) throw createError('Purchase not found.', 404);
+  return purchase;
+};
+
+export const updatePurchase = async (purchaseId, payload, adminId) => {
+  if (!mongoose.Types.ObjectId.isValid(purchaseId)) {
+    throw createError('Invalid purchase ID.', 400);
+  }
+  const purchase = await Purchase.findById(purchaseId);
+  if (!purchase) throw createError('Purchase not found.', 404);
+
+  const { grossWeight, netWeight, lessWeight, fineRate } = parsePurchaseWeightsAndRate(payload);
+
+  purchase.grossWeight = grossWeight;
+  purchase.netWeight = netWeight;
+  purchase.lessWeight = lessWeight;
+  purchase.fineRate = fineRate;
+  purchase.totalGrossWeight = grossWeight;
+  purchase.totalNetWeight = netWeight;
+  purchase.totalLessWeight = lessWeight;
+  if (payload.notes !== undefined) {
+    purchase.notes = String(payload.notes || '').trim();
+  }
+  await purchase.save();
+
+  await recordAuditLog({
+    action: 'PURCHASE_UPDATED',
+    entityType: 'Admin',
+    entityId: purchase.purchaseNumber,
+    performedBy: adminId,
+    newData: {
+      purchaseNumber: purchase.purchaseNumber,
+      grossWeight,
+      netWeight,
+      lessWeight,
+      fineRate,
+    },
+  });
+
+  return purchase;
+};
+
+export const deletePurchase = async (purchaseId, adminId) => {
+  if (!mongoose.Types.ObjectId.isValid(purchaseId)) {
+    throw createError('Invalid purchase ID.', 400);
+  }
+  const purchase = await Purchase.findByIdAndDelete(purchaseId);
+  if (!purchase) throw createError('Purchase not found.', 404);
+
+  await recordAuditLog({
+    action: 'PURCHASE_DELETED',
+    entityType: 'Admin',
+    entityId: purchase.purchaseNumber,
+    performedBy: adminId,
+    newData: { purchaseNumber: purchase.purchaseNumber },
   });
 
   return purchase;
