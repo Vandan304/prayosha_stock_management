@@ -18,10 +18,18 @@ const formatFineRate = (rate) => {
   return num.toFixed(2);
 };
 
-const emptyForm = () => ({ grossWeight: '', netWeight: '', fineRate: '' });
+const emptyForm = () => ({
+  supplierId: '',
+  supplierInvoiceNumber: '',
+  gstRate: '',
+  grossWeight: '',
+  netWeight: '',
+  fineRate: '',
+});
 
 export default function Purchases() {
   const [purchases, setPurchases] = useState([]);
+  const [suppliers, setSuppliers] = useState([]);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [viewingPurchase, setViewingPurchase] = useState(null);
@@ -32,8 +40,12 @@ export default function Purchases() {
 
   const loadPurchases = async () => {
     try {
-      const res = await api.get('/purchases', { params: { limit: 50 } });
-      setPurchases(res.data.data || []);
+      const [purRes, supRes] = await Promise.all([
+        api.get('/purchases', { params: { limit: 50 } }),
+        api.get('/suppliers', { params: { isActive: true, limit: 100 } }),
+      ]);
+      setPurchases(purRes.data.data || []);
+      setSuppliers(supRes.data.data || []);
     } catch (err) {
       setError(err?.response?.data?.message || 'Failed to load purchases.');
     }
@@ -89,9 +101,22 @@ export default function Purchases() {
       fineRatePayload = Number(fr.toFixed(2));
     }
 
+    let gstRatePayload = 0;
+    if (String(form.gstRate).trim() !== '') {
+      const gst = Number(form.gstRate);
+      if (!Number.isFinite(gst) || gst < 0) {
+        setError('GST % must be a valid non-negative number.');
+        return;
+      }
+      gstRatePayload = Number(gst.toFixed(2));
+    }
+
     setSaving(true);
     try {
       const payload = {
+        supplierId: form.supplierId || null,
+        supplierInvoiceNumber: String(form.supplierInvoiceNumber || '').trim(),
+        gstRate: gstRatePayload,
         grossWeight: round3(gw),
         netWeight: round3(nw),
         fineRate: fineRatePayload,
@@ -117,6 +142,9 @@ export default function Purchases() {
     setSuccess('');
     setEditingId(p._id);
     setForm({
+      supplierId: p.supplier?._id || p.supplier || '',
+      supplierInvoiceNumber: p.supplierInvoiceNumber || '',
+      gstRate: p.gstRate !== undefined && p.gstRate !== null && Number(p.gstRate) > 0 ? String(p.gstRate) : '',
       grossWeight: String(getPurchaseGross(p)),
       netWeight: String(getPurchaseNet(p)),
       fineRate: p.fineRate !== undefined && p.fineRate !== null ? String(p.fineRate) : '',
@@ -172,6 +200,46 @@ export default function Purchases() {
             <button type="button" onClick={resetForm} className="rounded p-1 hover:bg-stone-100">
               <X className="h-4 w-4 text-stone-500" />
             </button>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-stone-700">Supplier</label>
+              <select
+                value={form.supplierId}
+                onChange={(e) => setForm({ ...form, supplierId: e.target.value })}
+                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-amber-600 focus:outline-none"
+              >
+                <option value="">Select Supplier</option>
+                {suppliers.map((s) => (
+                  <option key={s._id} value={s._id}>
+                    {s.name} ({s.supplierCode})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-stone-700">Supplier Invoice No.</label>
+              <input
+                type="text"
+                placeholder="e.g., INV-101"
+                value={form.supplierInvoiceNumber}
+                onChange={(e) => setForm({ ...form, supplierInvoiceNumber: e.target.value })}
+                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-amber-600 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-stone-700">GST % (Optional)</label>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                placeholder="Optional"
+                value={form.gstRate}
+                onChange={(e) => setForm({ ...form, gstRate: e.target.value })}
+                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-amber-600 focus:outline-none"
+              />
+            </div>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-4">
@@ -238,7 +306,9 @@ export default function Purchases() {
             <thead className="border-b border-stone-200 bg-stone-50 text-xs uppercase text-stone-500">
               <tr>
                 <th className="px-4 py-3">Purchase #</th>
-                <th className="px-4 py-3">Date</th>
+                <th className="px-4 py-3">Supplier</th>
+                <th className="px-4 py-3">Invoice #</th>
+                <th className="px-4 py-3 text-right">GST %</th>
                 <th className="px-4 py-3 text-right">Gross Weight (G)</th>
                 <th className="px-4 py-3 text-right">Net Weight (G)</th>
                 <th className="px-4 py-3 text-right">Less Weight (G)</th>
@@ -248,12 +318,14 @@ export default function Purchases() {
             </thead>
             <tbody className="divide-y divide-stone-100">
               {purchases.length === 0 ? (
-                <tr><td colSpan={7} className="px-4 py-8 text-center text-stone-400">No purchases recorded yet.</td></tr>
+                <tr><td colSpan={9} className="px-4 py-8 text-center text-stone-400">No purchases recorded yet.</td></tr>
               ) : (
                 purchases.map((p) => (
                   <tr key={p._id} className="hover:bg-stone-50">
                     <td className="px-4 py-3 font-semibold text-amber-800">{p.purchaseNumber}</td>
-                    <td className="px-4 py-3 text-stone-600">{p.purchaseDate ? new Date(p.purchaseDate).toLocaleDateString() : '-'}</td>
+                    <td className="px-4 py-3 text-stone-700">{p.supplierNameSnapshot || '-'}</td>
+                    <td className="px-4 py-3 text-stone-600">{p.supplierInvoiceNumber || '-'}</td>
+                    <td className="px-4 py-3 text-right">{Number(p.gstRate) > 0 ? `${Number(p.gstRate).toFixed(2)}%` : '-'}</td>
                     <td className="px-4 py-3 text-right">{getPurchaseGross(p).toFixed(3)}</td>
                     <td className="px-4 py-3 text-right">{getPurchaseNet(p).toFixed(3)}</td>
                     <td className="px-4 py-3 text-right font-medium">{getPurchaseLess(p).toFixed(3)}</td>
@@ -292,6 +364,18 @@ export default function Purchases() {
               <div className="flex justify-between border-b border-stone-100 py-1.5">
                 <span className="text-stone-500">Date</span>
                 <span className="font-medium text-stone-900">{viewingPurchase.purchaseDate ? new Date(viewingPurchase.purchaseDate).toLocaleDateString() : '-'}</span>
+              </div>
+              <div className="flex justify-between border-b border-stone-100 py-1.5">
+                <span className="text-stone-500">Supplier</span>
+                <span className="font-medium text-stone-900">{viewingPurchase.supplierNameSnapshot || '-'}</span>
+              </div>
+              <div className="flex justify-between border-b border-stone-100 py-1.5">
+                <span className="text-stone-500">Supplier Invoice No.</span>
+                <span className="font-medium text-stone-900">{viewingPurchase.supplierInvoiceNumber || '-'}</span>
+              </div>
+              <div className="flex justify-between border-b border-stone-100 py-1.5">
+                <span className="text-stone-500">GST %</span>
+                <span className="font-medium text-stone-900">{Number(viewingPurchase.gstRate) > 0 ? `${Number(viewingPurchase.gstRate).toFixed(2)}%` : '-'}</span>
               </div>
               <div className="flex justify-between border-b border-stone-100 py-1.5">
                 <span className="text-stone-500">Gross Weight (G)</span>

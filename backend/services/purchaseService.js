@@ -74,10 +74,17 @@ export const createPurchase = async (payload, adminId) => {
     supplierId,
     purchaseDate,
     supplierInvoiceNumber = '',
+    gstRate = 0,
     notes = '',
   } = payload;
 
   const { grossWeight, netWeight, lessWeight, fineRate } = parsePurchaseWeightsAndRate(payload);
+
+  const gstRateNum =
+    gstRate === '' || gstRate === undefined || gstRate === null ? 0 : Number(gstRate);
+  if (!Number.isFinite(gstRateNum) || gstRateNum < 0) {
+    throw createError('GST % must be a valid non-negative number.', 400);
+  }
 
   let supplier = null;
   if (supplierId && mongoose.Types.ObjectId.isValid(supplierId)) {
@@ -110,7 +117,7 @@ export const createPurchase = async (payload, adminId) => {
     totalNetWeight: netWeight,
     totalLessWeight: lessWeight,
     subtotal: 0,
-    gstRate: 0,
+    gstRate: round2(gstRateNum),
     taxAmount: 0,
     purchaseDiscount: 0,
     totalAmount: 0,
@@ -129,6 +136,9 @@ export const createPurchase = async (payload, adminId) => {
     performedBy: adminId,
     newData: {
       purchaseNumber: purchase.purchaseNumber,
+      supplier: supplier ? supplier.name : '',
+      supplierInvoiceNumber: purchase.supplierInvoiceNumber,
+      gstRate: purchase.gstRate,
       grossWeight,
       netWeight,
       lessWeight,
@@ -157,6 +167,32 @@ export const updatePurchase = async (purchaseId, payload, adminId) => {
 
   const { grossWeight, netWeight, lessWeight, fineRate } = parsePurchaseWeightsAndRate(payload);
 
+  if (payload.gstRate !== undefined) {
+    const gstRateNum =
+      payload.gstRate === '' || payload.gstRate === null ? 0 : Number(payload.gstRate);
+    if (!Number.isFinite(gstRateNum) || gstRateNum < 0) {
+      throw createError('GST % must be a valid non-negative number.', 400);
+    }
+    purchase.gstRate = round2(gstRateNum);
+  }
+
+  if (payload.supplierId !== undefined) {
+    if (payload.supplierId && mongoose.Types.ObjectId.isValid(payload.supplierId)) {
+      const supplier = await Supplier.findById(payload.supplierId);
+      purchase.supplier = supplier ? supplier._id : null;
+      purchase.supplierNameSnapshot = supplier ? supplier.name : '';
+      purchase.supplierCodeSnapshot = supplier ? supplier.supplierCode : '';
+    } else if (!payload.supplierId) {
+      purchase.supplier = null;
+      purchase.supplierNameSnapshot = '';
+      purchase.supplierCodeSnapshot = '';
+    }
+  }
+
+  if (payload.supplierInvoiceNumber !== undefined) {
+    purchase.supplierInvoiceNumber = String(payload.supplierInvoiceNumber || '').trim();
+  }
+
   purchase.grossWeight = grossWeight;
   purchase.netWeight = netWeight;
   purchase.lessWeight = lessWeight;
@@ -176,6 +212,9 @@ export const updatePurchase = async (purchaseId, payload, adminId) => {
     performedBy: adminId,
     newData: {
       purchaseNumber: purchase.purchaseNumber,
+      supplier: purchase.supplierNameSnapshot,
+      supplierInvoiceNumber: purchase.supplierInvoiceNumber,
+      gstRate: purchase.gstRate,
       grossWeight,
       netWeight,
       lessWeight,
