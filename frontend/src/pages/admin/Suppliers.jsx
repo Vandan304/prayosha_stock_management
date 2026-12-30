@@ -1,6 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Plus, Search } from 'lucide-react';
+import { Eye, Plus, Search, X } from 'lucide-react';
 import api from '../../services/api';
+
+const formatGoldBalanceCell = (balance) => {
+  const num = Number(balance || 0);
+  if (num > 0) return { text: num.toFixed(3), cls: 'text-emerald-700 font-semibold' };
+  if (num < 0) return { text: `DEBIT ${Math.abs(num).toFixed(3)}`, cls: 'text-amber-700 font-semibold' };
+  return { text: '0.000', cls: 'text-stone-600' };
+};
+
+const todayInput = () => new Date().toISOString().slice(0, 10);
 
 export default function Suppliers() {
   const [suppliers, setSuppliers] = useState([]);
@@ -16,7 +25,23 @@ export default function Suppliers() {
     businessName: '',
     gstNumber: '',
     city: '',
-    state: '',
+    openingGoldBalance: '',
+  });
+
+  // Supplier Details & Gold Balance modal state
+  const [selectedSupplierId, setSelectedSupplierId] = useState(null);
+  const [details, setDetails] = useState(null);
+  const [detailsLoading, setDetailsLoading] = useState(false);
+
+  // Give Fine modal state
+  const [showGiveFine, setShowGiveFine] = useState(false);
+  const [confirmingGiveFine, setConfirmingGiveFine] = useState(false);
+  const [giveFineSaving, setGiveFineSaving] = useState(false);
+  const [giveFineError, setGiveFineError] = useState('');
+  const [giveFineForm, setGiveFineForm] = useState({
+    fineWeight: '',
+    transactionDate: todayInput(),
+    notes: '',
   });
 
   const loadSuppliers = async (search = q) => {
@@ -34,6 +59,21 @@ export default function Suppliers() {
     }
   };
 
+  const loadSupplierDetails = async (supplierId) => {
+    setSelectedSupplierId(supplierId);
+    setDetailsLoading(true);
+    setError('');
+    try {
+      const res = await api.get(`/suppliers/${supplierId}/gold-balance`);
+      setDetails(res.data.data);
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Failed to load supplier details.');
+      setSelectedSupplierId(null);
+    } finally {
+      setDetailsLoading(false);
+    }
+  };
+
   useEffect(() => {
     loadSuppliers('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -44,9 +84,13 @@ export default function Suppliers() {
     setError('');
     setSuccess('');
     try {
-      const res = await api.post('/suppliers', form);
+      const payload = {
+        ...form,
+        openingGoldBalance: form.openingGoldBalance === '' ? 0 : Number(form.openingGoldBalance),
+      };
+      const res = await api.post('/suppliers', payload);
       setSuccess(`Supplier ${res.data.data.supplierCode} added.`);
-      setForm({ name: '', mobile: '', businessName: '', gstNumber: '', city: '', state: '' });
+      setForm({ name: '', mobile: '', businessName: '', gstNumber: '', city: '', openingGoldBalance: '' });
       setShowAdd(false);
       loadSuppliers('');
     } catch (err) {
@@ -63,12 +107,58 @@ export default function Suppliers() {
     }
   };
 
+  const openGiveFineModal = () => {
+    setGiveFineError('');
+    setConfirmingGiveFine(false);
+    setGiveFineForm({ fineWeight: '', transactionDate: todayInput(), notes: '' });
+    setShowGiveFine(true);
+  };
+
+  const handlePrepareGiveFine = (e) => {
+    e.preventDefault();
+    setGiveFineError('');
+    const fw = Number(giveFineForm.fineWeight);
+    if (giveFineForm.fineWeight === '' || !Number.isFinite(fw) || fw <= 0) {
+      setGiveFineError('Fine Weight (G) must be a number greater than zero.');
+      return;
+    }
+    setConfirmingGiveFine(true);
+  };
+
+  const handleConfirmGiveFine = async () => {
+    if (!selectedSupplierId || giveFineSaving) return;
+    setGiveFineSaving(true);
+    setGiveFineError('');
+    try {
+      const res = await api.post(`/suppliers/${selectedSupplierId}/give-fine`, {
+        fineWeight: Number(giveFineForm.fineWeight),
+        transactionDate: giveFineForm.transactionDate,
+        notes: giveFineForm.notes,
+      });
+      setDetails({
+        supplier: res.data.data.supplier,
+        summary: res.data.data.summary,
+        ledger: res.data.data.ledger,
+      });
+      setShowGiveFine(false);
+      setConfirmingGiveFine(false);
+      setSuccess(`Recorded ${Number(giveFineForm.fineWeight).toFixed(3)} G fine given to supplier.`);
+      loadSuppliers(q);
+    } catch (err) {
+      setGiveFineError(err?.response?.data?.message || 'Failed to record fine given.');
+    } finally {
+      setGiveFineSaving(false);
+    }
+  };
+
+  const summary = details?.summary;
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-stone-900">Suppliers</h1>
-          <p className="text-sm text-stone-500">Manage jewellery suppliers and purchase balances.</p>
+          <p className="text-sm text-stone-500">Manage jewellery suppliers, gold balances, and fine transactions.</p>
         </div>
         <button
           type="button"
@@ -89,9 +179,12 @@ export default function Suppliers() {
           <input placeholder="Business Name" value={form.businessName} onChange={(e) => setForm({ ...form, businessName: e.target.value })} className="rounded-lg border border-stone-300 px-3 py-2 text-sm" />
           <input placeholder="GST Number (optional)" value={form.gstNumber} onChange={(e) => setForm({ ...form, gstNumber: e.target.value })} className="rounded-lg border border-stone-300 px-3 py-2 text-sm uppercase" />
           <input placeholder="City" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} className="rounded-lg border border-stone-300 px-3 py-2 text-sm" />
-          <button type="submit" className="rounded-lg bg-stone-800 px-4 py-2 text-sm font-medium text-white hover:bg-stone-900">
-            Save Supplier
-          </button>
+          <input type="number" step="0.001" placeholder="Opening Gold Balance (G) (optional)" value={form.openingGoldBalance} onChange={(e) => setForm({ ...form, openingGoldBalance: e.target.value })} className="rounded-lg border border-stone-300 px-3 py-2 text-sm" />
+          <div className="sm:col-span-3 flex justify-end">
+            <button type="submit" className="rounded-lg bg-stone-800 px-5 py-2 text-sm font-medium text-white hover:bg-stone-900">
+              Save Supplier
+            </button>
+          </div>
         </form>
       )}
 
@@ -112,43 +205,302 @@ export default function Suppliers() {
                 <th className="px-4 py-3">Supplier Name</th>
                 <th className="px-4 py-3">Mobile</th>
                 <th className="px-4 py-3">City</th>
-                <th className="px-4 py-3">Total Value</th>
-                <th className="px-4 py-3">Balance</th>
+                <th className="px-4 py-3 text-right">GOLD BAL. (G)</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100">
               {loading ? (
-                <tr><td colSpan={8} className="px-4 py-8 text-center text-stone-500">Loading...</td></tr>
+                <tr><td colSpan={7} className="px-4 py-8 text-center text-stone-500">Loading...</td></tr>
               ) : suppliers.length === 0 ? (
-                <tr><td colSpan={8} className="px-4 py-8 text-center text-stone-400">No suppliers registered yet.</td></tr>
+                <tr><td colSpan={7} className="px-4 py-8 text-center text-stone-400">No suppliers registered yet.</td></tr>
               ) : (
-                suppliers.map((sup) => (
-                  <tr key={sup._id} className="hover:bg-stone-50">
-                    <td className="px-4 py-3 font-semibold text-amber-800">{sup.supplierCode}</td>
-                    <td className="px-4 py-3 font-medium">{sup.name}</td>
-                    <td className="px-4 py-3">{sup.mobile}</td>
-                    <td className="px-4 py-3 text-stone-600">{sup.city || '—'}</td>
-                    <td className="px-4 py-3">₹{Number(sup.totalPurchaseValue || 0).toFixed(2)}</td>
-                    <td className="px-4 py-3 font-medium text-red-700">₹{Number(sup.outstandingBalance || 0).toFixed(2)}</td>
-                    <td className="px-4 py-3">
-                      <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${sup.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-stone-100 text-stone-500'}`}>
-                        {sup.isActive ? 'Active' : 'Inactive'}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <button type="button" onClick={() => toggleActive(sup)} className="text-xs font-medium text-amber-700 hover:underline">
-                        {sup.isActive ? 'Deactivate' : 'Activate'}
-                      </button>
-                    </td>
-                  </tr>
-                ))
+                suppliers.map((sup) => {
+                  const gb = formatGoldBalanceCell(sup.goldBalance);
+                  return (
+                    <tr key={sup._id} className="hover:bg-stone-50">
+                      <td className="px-4 py-3 font-semibold text-amber-800">{sup.supplierCode}</td>
+                      <td className="px-4 py-3">
+                        <button
+                          type="button"
+                          onClick={() => loadSupplierDetails(sup._id)}
+                          className="font-medium text-stone-900 hover:text-amber-700 hover:underline text-left"
+                        >
+                          {sup.name}
+                        </button>
+                      </td>
+                      <td className="px-4 py-3">{sup.mobile}</td>
+                      <td className="px-4 py-3 text-stone-600">{sup.city || '—'}</td>
+                      <td className={`px-4 py-3 text-right ${gb.cls}`}>{gb.text}</td>
+                      <td className="px-4 py-3">
+                        <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${sup.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-stone-100 text-stone-500'}`}>
+                          {sup.isActive ? 'Active' : 'Inactive'}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <div className="inline-flex items-center gap-3">
+                          <button type="button" onClick={() => loadSupplierDetails(sup._id)} className="inline-flex items-center gap-1 text-xs font-medium text-stone-700 hover:text-amber-700">
+                            <Eye className="h-3.5 w-3.5" /> Details
+                          </button>
+                          <button type="button" onClick={() => toggleActive(sup)} className="text-xs font-medium text-amber-700 hover:underline">
+                            {sup.isActive ? 'Deactivate' : 'Activate'}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
         </div>
       </div>
+
+      {/* Supplier Details Modal */}
+      {selectedSupplierId && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4">
+          <div className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="mb-4 flex items-center justify-between border-b border-stone-200 pb-3">
+              <div>
+                <h2 className="text-xl font-bold text-stone-900">
+                  {details?.supplier?.name || 'Supplier Details'}
+                </h2>
+                {details?.supplier && (
+                  <p className="text-xs text-stone-500">
+                    {details.supplier.supplierCode} · {details.supplier.mobile} {details.supplier.city ? `· ${details.supplier.city}` : ''}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => { setSelectedSupplierId(null); setDetails(null); }}
+                className="rounded p-1 hover:bg-stone-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {detailsLoading || !summary ? (
+              <div className="py-10 text-center text-sm text-stone-500">Loading supplier gold balance...</div>
+            ) : (
+              <div className="space-y-6">
+                {/* SUPPLIER GOLD BALANCE */}
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h3 className="text-sm font-bold uppercase tracking-wide text-stone-700">
+                      SUPPLIER GOLD BALANCE
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={openGiveFineModal}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-amber-700 px-4 py-2 text-xs font-bold text-white hover:bg-amber-800"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> GIVE FINE TO SUPPLIER
+                    </button>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-4">
+                    <div className="rounded-xl border border-stone-200 bg-stone-50 p-3">
+                      <p className="text-[11px] font-medium uppercase text-stone-500">Opening Gold Balance</p>
+                      <p className="mt-1 text-lg font-bold text-stone-900">{summary.openingGoldBalance.toFixed(3)} G</p>
+                    </div>
+                    <div className="rounded-xl border border-stone-200 bg-stone-50 p-3">
+                      <p className="text-[11px] font-medium uppercase text-stone-500">Total Fine Received</p>
+                      <p className="mt-1 text-lg font-bold text-emerald-700">{summary.totalFineReceived.toFixed(3)} G</p>
+                    </div>
+                    <div className="rounded-xl border border-stone-200 bg-stone-50 p-3">
+                      <p className="text-[11px] font-medium uppercase text-stone-500">Total Fine Given</p>
+                      <p className="mt-1 text-lg font-bold text-amber-800">{summary.totalFineGiven.toFixed(3)} G</p>
+                    </div>
+                    <div className={`rounded-xl border p-3 ${summary.balanceStatus === 'SUPPLIER_DEBIT' ? 'border-amber-300 bg-amber-50' : summary.balanceStatus === 'FINE_PAYABLE' ? 'border-emerald-300 bg-emerald-50' : 'border-stone-200 bg-stone-100'}`}>
+                      <p className="text-[11px] font-medium uppercase text-stone-600">Current Gold Balance</p>
+                      <p className="mt-1 text-lg font-bold text-stone-900">
+                        {summary.balanceStatus === 'SUPPLIER_DEBIT'
+                          ? `${Math.abs(summary.currentGoldBalance).toFixed(3)} G`
+                          : summary.balanceStatus === 'FINE_PAYABLE'
+                            ? `${summary.currentGoldBalance.toFixed(3)} G`
+                            : '0.000 G'}
+                      </p>
+                      <span className={`mt-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${summary.balanceStatus === 'SUPPLIER_DEBIT' ? 'bg-amber-200 text-amber-900' : summary.balanceStatus === 'FINE_PAYABLE' ? 'bg-emerald-200 text-emerald-900' : 'bg-stone-200 text-stone-700'}`}>
+                        {summary.balanceStatus === 'SUPPLIER_DEBIT'
+                          ? `SUPPLIER DEBIT: ${Math.abs(summary.currentGoldBalance).toFixed(3)} G`
+                          : summary.balanceStatus === 'FINE_PAYABLE'
+                            ? 'FINE PAYABLE'
+                            : 'BALANCE SETTLED'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* SUPPLIER FINE LEDGER */}
+                <div className="space-y-2">
+                  <h3 className="text-sm font-bold uppercase tracking-wide text-stone-700">
+                    SUPPLIER FINE LEDGER
+                  </h3>
+                  <div className="overflow-hidden rounded-xl border border-stone-200">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead className="border-b border-stone-200 bg-stone-50 uppercase text-stone-500">
+                          <tr>
+                            <th className="px-3 py-2">Date</th>
+                            <th className="px-3 py-2">Transaction Type</th>
+                            <th className="px-3 py-2">Description</th>
+                            <th className="px-3 py-2 text-right">Fine In (G)</th>
+                            <th className="px-3 py-2 text-right">Fine Out (G)</th>
+                            <th className="px-3 py-2 text-right">Balance (G)</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-stone-100">
+                          {details.ledger.length === 0 ? (
+                            <tr>
+                              <td colSpan={6} className="px-3 py-6 text-center text-stone-400">
+                                No fine transactions recorded for this supplier yet.
+                              </td>
+                            </tr>
+                          ) : (
+                            details.ledger.map((row) => (
+                              <tr key={row.id} className="hover:bg-stone-50">
+                                <td className="px-3 py-2 text-stone-600">
+                                  {row.date ? new Date(row.date).toLocaleDateString() : '-'}
+                                </td>
+                                <td className="px-3 py-2 font-medium text-stone-900">{row.transactionType}</td>
+                                <td className="px-3 py-2 text-stone-600">
+                                  <div>{row.description}</div>
+                                  {row.notes && <div className="text-[11px] text-stone-400">{row.notes}</div>}
+                                </td>
+                                <td className="px-3 py-2 text-right text-emerald-700 font-medium">
+                                  {row.fineIn > 0 ? row.fineIn.toFixed(3) : '-'}
+                                </td>
+                                <td className="px-3 py-2 text-right text-amber-800 font-medium">
+                                  {row.fineOut > 0 ? row.fineOut.toFixed(3) : '-'}
+                                </td>
+                                <td className={`px-3 py-2 text-right font-bold ${row.balance < 0 ? 'text-amber-700' : row.balance > 0 ? 'text-emerald-700' : 'text-stone-700'}`}>
+                                  {row.balance < 0 ? `DEBIT ${Math.abs(row.balance).toFixed(3)}` : row.balance.toFixed(3)}
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Give Fine to Supplier Modal */}
+      {showGiveFine && details?.supplier && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="text-lg font-bold text-stone-900">Give Fine to Supplier</h3>
+              <button
+                type="button"
+                onClick={() => { setShowGiveFine(false); setConfirmingGiveFine(false); }}
+                className="rounded p-1 hover:bg-stone-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {giveFineError && (
+              <div className="mb-3 rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">
+                {giveFineError}
+              </div>
+            )}
+
+            {!confirmingGiveFine ? (
+              <form onSubmit={handlePrepareGiveFine} className="space-y-3">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-stone-700">Supplier Name</label>
+                  <input
+                    readOnly
+                    value={details.supplier.name}
+                    className="w-full rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-700"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-stone-700">Fine Weight (G) *</label>
+                  <input
+                    type="number"
+                    step="0.001"
+                    min="0.001"
+                    required
+                    placeholder="e.g., 5.000"
+                    value={giveFineForm.fineWeight}
+                    onChange={(e) => setGiveFineForm({ ...giveFineForm, fineWeight: e.target.value })}
+                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-amber-600 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-stone-700">Transaction Date</label>
+                  <input
+                    type="date"
+                    value={giveFineForm.transactionDate}
+                    onChange={(e) => setGiveFineForm({ ...giveFineForm, transactionDate: e.target.value })}
+                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-amber-600 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-stone-700">Notes / Remarks (Optional)</label>
+                  <textarea
+                    rows={2}
+                    value={giveFineForm.notes}
+                    onChange={(e) => setGiveFineForm({ ...giveFineForm, notes: e.target.value })}
+                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-amber-600 focus:outline-none"
+                  />
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowGiveFine(false)}
+                    className="rounded-lg border border-stone-300 px-4 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-amber-700 px-4 py-2 text-xs font-bold text-white hover:bg-amber-800"
+                  >
+                    Continue
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="space-y-4">
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                  <p className="font-semibold">Confirm Fine Given Transaction</p>
+                  <p className="mt-1 text-xs">
+                    Give <strong>{Number(giveFineForm.fineWeight).toFixed(3)} G</strong> fine gold to <strong>{details.supplier.name}</strong> on <strong>{giveFineForm.transactionDate}</strong>?
+                  </p>
+                </div>
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={giveFineSaving}
+                    onClick={() => setConfirmingGiveFine(false)}
+                    className="rounded-lg border border-stone-300 px-4 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50"
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="button"
+                    disabled={giveFineSaving}
+                    onClick={handleConfirmGiveFine}
+                    className="rounded-lg bg-amber-700 px-4 py-2 text-xs font-bold text-white hover:bg-amber-800 disabled:opacity-60"
+                  >
+                    {giveFineSaving ? 'Saving...' : 'Confirm & Save'}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

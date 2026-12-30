@@ -1,8 +1,210 @@
 import mongoose from 'mongoose';
 import Counter from '../models/Counter.js';
 import Supplier from '../models/Supplier.js';
+import SupplierGoldTransaction from '../models/SupplierGoldTransaction.js';
 import Purchase from '../models/Purchase.js';
 import recordAuditLog from './auditLogService.js';
+
+const round3 = (v) => Number((Number(v) || 0).toFixed(3));
+
+const classifyGoldBalance = (balance) => {
+  const b = round3(balance);
+  if (b > 0) return 'FINE_PAYABLE';
+  if (b < 0) return 'SUPPLIER_DEBIT';
+  return 'BALANCE_SETTLED';
+};
+
+const nextGoldTxnId = async () => {
+  for (let i = 0; i < 10; i += 1) {
+    const counter = await Counter.findOneAndUpdate(
+      { counterKey: 'SGT' },
+      { $inc: { sequence: 1 }, $setOnInsert: { prefix: 'SGT' } },
+      { new: true, upsert: true }
+    );
+    const code = `SGT-${String(counter.sequence).padStart(5, '0')}`;
+    const exists = await SupplierGoldTransaction.exists({ transactionId: code });
+    if (!exists) return code;
+  }
+  throw new Error('Unable to generate unique supplier gold transaction ID.');
+};
+
+export const computeSupplierGoldLedger = async (supplierId) => {
+  const supplier = await Supplier.findById(supplierId).lean();
+  if (!supplier) throw createError('Supplier not found.', 404);
+
+  const openingGoldBalance = round3(supplier.openingGoldBalance || 0);
+
+  const [purchases, txns] = await Promise.all([
+    Purchase.find({
+      supplier: supplier._id,
+      status: 'Active',
+      fineWeight: { $gt: 0 },
+    })
+      .select('purchaseNumber purchaseDate fineWeight notes createdAt')
+      .sort({ purchaseDate: 1, createdAt: 1 })
+      .lean(),
+    SupplierGoldTransaction.find({ supplier: supplier._id })
+      .populate('createdBy', 'username name')
+      .sort({ transactionDate: 1, createdAt: 1 }),
+  ]);
+
+  const rawEvents = [];
+
+  if (openingGoldBalance !== 0) {
+    rawEvents.push({
+      sortDate: new Date(supplier.createdAt || 0).getTime(),
+      sortOrder: 0,
+      id: `OPENING-${supplier._id}`,
+      transactionId: 'OPENING',
+      date: supplier.createdAt,
+      transactionType: 'Opening Balance',
+      description: 'Opening fine',
+      fineIn: openingGoldBalance > 0 ? openingGoldBalance : 0,
+      fineOut: openingGoldBalance < 0 ? Math.abs(openingGoldBalance) : 0,
+      notes: '',
+      createdBy: '',
+    });
+  }
+
+  for (const p of purchases) {
+    const fw = round3(p.fineWeight || 0);
+    if (fw <= 0) continue;
+    rawEvents.push({
+      sortDate: new Date(p.purchaseDate || p.createdAt || 0).getTime(),
+      sortOrder: 1,
+      id: `PUR-${p._id}`,
+      transactionId: p.purchaseNumber,
+      date: p.purchaseDate || p.createdAt,
+      transactionType: 'Fine Received',
+      description: `Purchase ${p.purchaseNumber}`,
+      fineIn: fw,
+      fineOut: 0,
+      notes: p.notes || '',
+      createdBy: '',
+    });
+  }
+
+  for (const t of txns) {
+    const fw = round3(t.fineWeight || 0);
+    if (fw <= 0) continue;
+    const isGiven = t.transactionType === 'FINE_GIVEN';
+    const isReceived = t.transactionType === 'FINE_RECEIVED';
+    rawEvents.push({
+      sortDate: new Date(t.transactionDate || t.createdAt || 0).getTime(),
+      sortOrder: 2,
+      id: String(t._id),
+      transactionId: t.transactionId,
+      date: t.transactionDate || t.createdAt,
+      transactionType: isGiven
+        ? 'Fine Given'
+        : isReceived
+          ? 'Fine Received'
+          : 'Adjustment',
+      description: isGiven
+        ? 'Fine given to supplier'
+        : isReceived
+          ? 'Fine received from supplier'
+          : 'Balance adjustment',
+      fineIn: isReceived ? fw : 0,
+      fineOut: isGiven ? fw : 0,
+      notes: t.notes || '',
+      createdBy: t.createdBy?.name || t.createdBy?.username || '',
+    });
+  }
+
+  rawEvents.sort((a, b) => a.sortDate - b.sortDate || a.sortOrder - b.sortOrder);
+
+  let running = 0;
+  let totalFineReceived = 0;
+  let totalFineGiven = 0;
+
+  const ledger = rawEvents.map((ev) => {
+    running = round3(running + ev.fineIn - ev.fineOut);
+    if (ev.transactionType === 'Fine Received') {
+      totalFineReceived = round3(totalFineReceived + ev.fineIn);
+    } else if (ev.transactionType === 'Fine Given') {
+      totalFineGiven = round3(totalFineGiven + ev.fineOut);
+    }
+    return {
+      ...ev,
+      balance: running,
+    };
+  });
+
+  const currentGoldBalance = round3(
+    openingGoldBalance + totalFineReceived - totalFineGiven
+  );
+
+  return {
+    supplier,
+    summary: {
+      openingGoldBalance,
+      totalFineReceived,
+      totalFineGiven,
+      currentGoldBalance,
+      balanceStatus: classifyGoldBalance(currentGoldBalance),
+    },
+    ledger: ledger.reverse(),
+  };
+};
+
+export const recordSupplierFineGiven = async (supplierId, payload, adminId) => {
+  if (!mongoose.Types.ObjectId.isValid(supplierId)) {
+    throw createError('Invalid supplier ID.', 400);
+  }
+  const supplier = await Supplier.findById(supplierId);
+  if (!supplier) throw createError('Supplier not found.', 404);
+
+  const fineWeight = round3(payload.fineWeight);
+  if (!Number.isFinite(fineWeight) || fineWeight <= 0) {
+    throw createError('Fine Weight (G) must be a number greater than zero.', 400);
+  }
+
+  const transactionDate = payload.transactionDate
+    ? new Date(payload.transactionDate)
+    : new Date();
+  if (Number.isNaN(transactionDate.getTime())) {
+    throw createError('Invalid transaction date.', 400);
+  }
+
+  const transactionId = await nextGoldTxnId();
+  const txn = await SupplierGoldTransaction.create({
+    transactionId,
+    supplier: supplier._id,
+    transactionType: 'FINE_GIVEN',
+    fineWeight,
+    transactionDate,
+    notes: String(payload.notes || '').trim(),
+    createdBy: adminId,
+  });
+
+  const details = await computeSupplierGoldLedger(supplier._id);
+
+  await recordAuditLog({
+    action: 'SUPPLIER_FINE_GIVEN',
+    entityType: 'Admin',
+    entityId: supplier.supplierCode,
+    performedBy: adminId,
+    newData: {
+      transactionId,
+      supplierCode: supplier.supplierCode,
+      fineWeight,
+      currentGoldBalance: details.summary.currentGoldBalance,
+      balanceStatus: details.summary.balanceStatus,
+    },
+  });
+
+  return {
+    transaction: {
+      _id: txn._id,
+      transactionId: txn.transactionId,
+      fineWeight,
+      transactionDate: txn.transactionDate,
+      notes: txn.notes,
+    },
+    ...details,
+  };
+};
 
 const createError = (message, statusCode = 400) => {
   const err = new Error(message);
@@ -30,6 +232,16 @@ export const createSupplier = async (payload, adminId) => {
   if (!name) throw createError('Supplier name is required.', 400);
   if (!mobile) throw createError('Mobile number is required.', 400);
 
+  const rawOpening = payload.openingGoldBalance;
+  let openingGoldBalance = 0;
+  if (rawOpening !== undefined && rawOpening !== null && String(rawOpening).trim() !== '') {
+    const parsed = Number(rawOpening);
+    if (!Number.isFinite(parsed)) {
+      throw createError('Opening Gold Balance must be a valid number.', 400);
+    }
+    openingGoldBalance = round3(parsed);
+  }
+
   const supplierCode = await nextSupplierCode();
   const supplier = await Supplier.create({
     supplierCode,
@@ -45,6 +257,7 @@ export const createSupplier = async (payload, adminId) => {
     state: payload.state?.trim() || '',
     pincode: payload.pincode?.trim() || '',
     notes: payload.notes?.trim() || '',
+    openingGoldBalance,
     isActive: true,
   });
 
@@ -74,7 +287,7 @@ export const listSuppliers = async (query = {}) => {
   const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 25));
   const skip = (pageNum - 1) * limitNum;
 
-  const [suppliers, total, purchaseStats] = await Promise.all([
+  const [suppliers, total, purchaseStats, goldTxns] = await Promise.all([
     Supplier.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limitNum).lean(),
     Supplier.countDocuments(filter),
     Purchase.aggregate([
@@ -85,23 +298,50 @@ export const listSuppliers = async (query = {}) => {
           totalPurchases: { $sum: 1 },
           totalValue: { $sum: '$totalAmount' },
           totalBalance: { $sum: '$balanceDue' },
+          totalFineReceived: { $sum: { $ifNull: ['$fineWeight', 0] } },
         },
       },
     ]),
+    SupplierGoldTransaction.find({
+      supplier: { $in: (await Supplier.find(filter).select('_id').lean()).map((s) => s._id) },
+    }),
   ]);
+
+  const givenMap = new Map();
+  const receivedTxnMap = new Map();
+  for (const t of goldTxns) {
+    const sid = String(t.supplier);
+    const fw = round3(t.fineWeight || 0);
+    if (t.transactionType === 'FINE_GIVEN') {
+      givenMap.set(sid, round3((givenMap.get(sid) || 0) + fw));
+    } else if (t.transactionType === 'FINE_RECEIVED') {
+      receivedTxnMap.set(sid, round3((receivedTxnMap.get(sid) || 0) + fw));
+    }
+  }
 
   const statsMap = new Map(purchaseStats.map((s) => [String(s._id), s]));
   const enriched = suppliers.map((sup) => {
-    const st = statsMap.get(String(sup._id)) || {
+    const sid = String(sup._id);
+    const st = statsMap.get(sid) || {
       totalPurchases: 0,
       totalValue: 0,
       totalBalance: 0,
+      totalFineReceived: 0,
     };
+    const openingGoldBalance = round3(sup.openingGoldBalance || 0);
+    const totalFineReceived = round3((st.totalFineReceived || 0) + (receivedTxnMap.get(sid) || 0));
+    const totalFineGiven = round3(givenMap.get(sid) || 0);
+    const goldBalance = round3(openingGoldBalance + totalFineReceived - totalFineGiven);
     return {
       ...sup,
       totalPurchases: st.totalPurchases,
       totalPurchaseValue: Number(st.totalValue.toFixed(2)),
       outstandingBalance: Number(st.totalBalance.toFixed(2)),
+      openingGoldBalance,
+      totalFineReceived,
+      totalFineGiven,
+      goldBalance,
+      goldBalanceStatus: classifyGoldBalance(goldBalance),
     };
   });
 

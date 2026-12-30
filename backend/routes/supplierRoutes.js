@@ -1,9 +1,11 @@
 import { Router } from 'express';
 import { authorizeAdmin, protect } from '../middleware/authMiddleware.js';
 import {
+  computeSupplierGoldLedger,
   createSupplier,
   deleteSupplier,
   listSuppliers,
+  recordSupplierFineGiven,
   updateSupplier,
 } from '../services/supplierService.js';
 
@@ -30,6 +32,31 @@ router.get('/', async (req, res, next) => {
       success: true,
       data: result.suppliers,
       pagination: result.pagination,
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.get('/:id/gold-balance', async (req, res, next) => {
+  try {
+    const details = await computeSupplierGoldLedger(req.params.id);
+    return res.status(200).json({
+      success: true,
+      data: details,
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.post('/:id/give-fine', async (req, res, next) => {
+  try {
+    const result = await recordSupplierFineGiven(req.params.id, req.body || {}, req.admin.id);
+    return res.status(201).json({
+      success: true,
+      message: `Fine given (${result.transaction.fineWeight.toFixed(3)} G) recorded successfully.`,
+      data: result,
     });
   } catch (error) {
     return next(error);

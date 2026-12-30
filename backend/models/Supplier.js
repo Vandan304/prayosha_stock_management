@@ -32,6 +32,7 @@ const supplierSchema = new mongoose.Schema(
     state: { type: String, trim: true, default: '', maxlength: 80 },
     pincode: { type: String, trim: true, default: '', maxlength: 12 },
     notes: { type: String, trim: true, default: '', maxlength: 500 },
+    openingGoldBalance: { type: Number, default: 0 },
     isActive: { type: Boolean, default: true, index: true },
   },
   {
