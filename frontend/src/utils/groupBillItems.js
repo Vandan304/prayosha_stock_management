@@ -17,8 +17,11 @@ export const getPendalButtiGroupKey = (item) => {
   const categoryRef = String(
     item?.categoryId || item?.category?._id || item?.category || item?.categoryName || ''
   ).trim();
+  const jewelleryTypeRef = String(
+    item?.jewelleryTypeId || item?.jewelleryType?._id || normalize(item?.jewelleryType || '')
+  ).trim();
   const component = normalize(item?.component || 'BOTH');
-  return `PENDAL_BUTTI|${categoryRef}|${component}`;
+  return `PENDAL_BUTTI|${categoryRef}|${jewelleryTypeRef}|${component}`;
 };
 
 export const getBillGroupKey = (item) => {
