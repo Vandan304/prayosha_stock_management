@@ -61,9 +61,6 @@ export default function Dashboard() {
         setCategories(cats);
         setRecentItems(recent);
         setBusinessFine(fineData);
-        if (!fineData?.isConfigured) {
-          setShowOpeningModal(true);
-        }
       } catch (err) {
         setError(err?.response?.data?.message || 'Failed to load dashboard.');
       } finally {
