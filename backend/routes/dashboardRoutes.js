@@ -28,7 +28,7 @@ router.get('/business-fine', async (req, res, next) => {
 
 router.post('/business-fine/opening', async (req, res, next) => {
   try {
-    await saveOpeningFine(req.body?.openingFine, req.admin?._id || req.user?._id);
+    await saveOpeningFine(req.body?.openingFine, req.admin?.id || req.admin?._id);
     const data = await getBusinessFineSummaryAndLedger();
     res.status(201).json({
       success: true,
