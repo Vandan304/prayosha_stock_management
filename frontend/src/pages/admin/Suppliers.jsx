@@ -179,7 +179,7 @@ export default function Suppliers() {
           <input placeholder="Business Name" value={form.businessName} onChange={(e) => setForm({ ...form, businessName: e.target.value })} className="rounded-lg border border-stone-300 px-3 py-2 text-sm" />
           <input placeholder="GST Number (optional)" value={form.gstNumber} onChange={(e) => setForm({ ...form, gstNumber: e.target.value })} className="rounded-lg border border-stone-300 px-3 py-2 text-sm uppercase" />
           <input placeholder="City" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} className="rounded-lg border border-stone-300 px-3 py-2 text-sm" />
-          <input type="number" step="0.001" min="0" placeholder="How much fine you give to the supplier (G) (optional)" value={form.openingGoldBalance} onChange={(e) => setForm({ ...form, openingGoldBalance: e.target.value })} className="rounded-lg border border-stone-300 px-3 py-2 text-sm" />
+          <input type="number" step="0.001" min="0" placeholder="Opening Fine (G) (optional)" value={form.openingGoldBalance} onChange={(e) => setForm({ ...form, openingGoldBalance: e.target.value })} className="rounded-lg border border-stone-300 px-3 py-2 text-sm" />
           <div className="sm:col-span-3 flex justify-end">
             <button type="submit" className="rounded-lg bg-stone-800 px-5 py-2 text-sm font-medium text-white hover:bg-stone-900">
               Save Supplier
@@ -300,18 +300,10 @@ export default function Suppliers() {
                     </button>
                   </div>
 
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    <div className="rounded-xl border border-stone-200 bg-stone-50 p-3">
-                      <p className="text-[11px] font-medium uppercase text-stone-500">Total Fine Received</p>
-                      <p className="mt-1 text-lg font-bold text-emerald-700">{summary.totalFineReceived.toFixed(3)} G</p>
-                    </div>
-                    <div className="rounded-xl border border-stone-200 bg-stone-50 p-3">
-                      <p className="text-[11px] font-medium uppercase text-stone-500">Total Fine Given</p>
-                      <p className="mt-1 text-lg font-bold text-amber-800">{summary.totalFineGiven.toFixed(3)} G</p>
-                    </div>
-                    <div className={`rounded-xl border p-3 ${summary.balanceStatus === 'SUPPLIER_DEBIT' ? 'border-amber-300 bg-amber-50' : summary.balanceStatus === 'FINE_PAYABLE' ? 'border-emerald-300 bg-emerald-50' : 'border-stone-200 bg-stone-100'}`}>
+                  <div className="grid gap-3">
+                    <div className={`rounded-xl border p-4 ${summary.balanceStatus === 'SUPPLIER_DEBIT' ? 'border-amber-300 bg-amber-50' : summary.balanceStatus === 'FINE_PAYABLE' ? 'border-emerald-300 bg-emerald-50' : 'border-stone-200 bg-stone-100'}`}>
                       <p className="text-[11px] font-medium uppercase text-stone-600">Current Gold Balance</p>
-                      <p className="mt-1 text-lg font-bold text-stone-900">
+                      <p className="mt-1 text-2xl font-bold text-stone-900">
                         {summary.balanceStatus === 'SUPPLIER_DEBIT'
                           ? `${Math.abs(summary.currentGoldBalance).toFixed(3)} G`
                           : summary.balanceStatus === 'FINE_PAYABLE'

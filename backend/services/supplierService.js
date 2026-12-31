@@ -58,11 +58,10 @@ export const computeSupplierGoldLedger = async (supplierId) => {
       id: `OPENING-${supplier._id}`,
       transactionId: 'OPENING',
       date: supplier.createdAt,
-      transactionType: 'Opening Fine Given',
-      description: 'Fine already given before software',
-      fineIn: 0,
-      fineOut: openingGoldBalance,
-      affectsBalance: false,
+      transactionType: 'Opening Fine',
+      description: 'Previous pending fine',
+      fineIn: openingGoldBalance,
+      fineOut: 0,
       notes: '',
       createdBy: '',
     });
@@ -100,22 +99,21 @@ export const computeSupplierGoldLedger = async (supplierId) => {
       transactionId: t.transactionId,
       date: t.transactionDate || t.createdAt,
       transactionType: isOpeningGiven
-        ? 'Opening Fine Given'
+        ? 'Opening Fine'
         : isGiven
-          ? 'Additional Fine Given'
+          ? 'Fine Given'
           : isReceived
             ? 'Fine Received'
             : 'Adjustment',
       description: isOpeningGiven
-        ? 'Fine already given before software'
+        ? 'Previous pending fine'
         : isGiven
           ? 'Fine given to supplier'
           : isReceived
             ? 'Fine received from supplier'
             : 'Balance adjustment',
-      fineIn: isReceived ? fw : 0,
-      fineOut: isOpeningGiven || isGiven ? fw : 0,
-      affectsBalance: !isOpeningGiven,
+      fineIn: isOpeningGiven || isReceived ? fw : 0,
+      fineOut: isGiven ? fw : 0,
       notes: t.notes || '',
       createdBy: t.createdBy?.name || t.createdBy?.username || '',
     });
@@ -128,23 +126,20 @@ export const computeSupplierGoldLedger = async (supplierId) => {
   let totalFineGiven = 0;
 
   const ledger = rawEvents.map((ev) => {
-    if (ev.affectsBalance !== false) {
-      running = round3(running + ev.fineIn - ev.fineOut);
-    }
+    running = round3(running + ev.fineIn - ev.fineOut);
     if (ev.transactionType === 'Fine Received') {
       totalFineReceived = round3(totalFineReceived + ev.fineIn);
-    } else if (ev.transactionType === 'Additional Fine Given') {
+    } else if (ev.transactionType === 'Fine Given') {
       totalFineGiven = round3(totalFineGiven + ev.fineOut);
     }
-    const { affectsBalance, ...row } = ev;
     return {
-      ...row,
+      ...ev,
       balance: running,
     };
   });
 
-  // Opening Fine Given is historical only and must not create an initial debit.
-  const currentGoldBalance = round3(totalFineReceived - totalFineGiven);
+  // Opening Fine is pending fine payable to the supplier and increases the balance.
+  const currentGoldBalance = round3(openingGoldBalance + totalFineReceived - totalFineGiven);
 
   return {
     supplier,
@@ -357,7 +352,7 @@ export const listSuppliers = async (query = {}) => {
     const openingGoldBalance = round3(sup.openingGoldBalance || 0);
     const totalFineReceived = round3((st.totalFineReceived || 0) + (receivedTxnMap.get(sid) || 0));
     const totalFineGiven = round3(givenMap.get(sid) || 0);
-    const goldBalance = round3(totalFineReceived - totalFineGiven);
+    const goldBalance = round3(openingGoldBalance + totalFineReceived - totalFineGiven);
     return {
       ...sup,
       totalPurchases: st.totalPurchases,
