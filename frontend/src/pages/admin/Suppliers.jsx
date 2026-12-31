@@ -385,6 +385,7 @@ export default function Suppliers() {
                             <th className="px-3 py-2">Description</th>
                             <th className="px-3 py-2 text-right">Purchase Fine (G)</th>
                             <th className="px-3 py-2 text-right">Fine Given (G)</th>
+                            <th className="px-3 py-2 text-right">Gold Rate (₹/10G)</th>
                             <th className="px-3 py-2 text-right">Rate Cut Amt (₹)</th>
                             <th className="px-3 py-2 text-right">Rate Cut Wt (G)</th>
                             <th className="px-3 py-2 text-right">Total Fine Given (G)</th>
@@ -394,7 +395,7 @@ export default function Suppliers() {
                         <tbody className="divide-y divide-stone-100">
                           {details.ledger.length === 0 ? (
                             <tr>
-                              <td colSpan={9} className="px-3 py-6 text-center text-stone-400">
+                              <td colSpan={10} className="px-3 py-6 text-center text-stone-400">
                                 No fine transactions recorded for this supplier yet.
                               </td>
                             </tr>
@@ -432,6 +433,11 @@ export default function Suppliers() {
                                 </td>
                                 <td className="px-3 py-2 text-right text-amber-800 font-medium">
                                   {row.fineGiven > 0 ? Number(row.fineGiven).toFixed(3) : '-'}
+                                </td>
+                                <td className="px-3 py-2 text-right text-stone-700 whitespace-nowrap">
+                                  {(row.transactionType === 'RATE CUT' || row.transactionType === 'BOTH') && row.todaysRate > 0
+                                    ? `₹${Number(row.todaysRate).toLocaleString('en-IN')}`
+                                    : '-'}
                                 </td>
                                 <td className="px-3 py-2 text-right text-stone-700">
                                   {row.rateCutAmount > 0 ? `₹${Number(row.rateCutAmount).toLocaleString('en-IN')}` : '-'}

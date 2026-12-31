@@ -11,3 +11,9 @@ export const fetchRecentItems = async (limit = 10) =>
 
 export const fetchStockReport = async (params = {}) =>
   (await api.get('/reports/stock-summary', { params })).data.data;
+
+export const fetchBusinessFine = async () =>
+  (await api.get('/dashboard/business-fine')).data.data;
+
+export const saveBusinessOpeningFine = async (openingFine) =>
+  (await api.post('/dashboard/business-fine/opening', { openingFine })).data.data;

@@ -9,11 +9,15 @@ import {
   QrCode,
   Printer,
   Eye,
+  Scale,
+  X,
 } from 'lucide-react';
 import {
+  fetchBusinessFine,
   fetchCategorySummary,
   fetchDashboardSummary,
   fetchRecentItems,
+  saveBusinessOpeningFine,
 } from '../../services/dashboardService';
 
 export default function Dashboard() {
@@ -25,6 +29,20 @@ export default function Dashboard() {
   });
   const [categories, setCategories] = useState([]);
   const [recentItems, setRecentItems] = useState([]);
+  const [businessFine, setBusinessFine] = useState({
+    isConfigured: true,
+    openingFine: 0,
+    totalFineReceived: 0,
+    totalFineGiven: 0,
+    currentFineBalance: 0,
+    configuredAt: null,
+    ledger: [],
+  });
+  const [showOpeningModal, setShowOpeningModal] = useState(false);
+  const [openingInput, setOpeningInput] = useState('');
+  const [openingError, setOpeningError] = useState('');
+  const [openingSaving, setOpeningSaving] = useState(false);
+  const [showFineLedgerModal, setShowFineLedgerModal] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -33,14 +51,19 @@ export default function Dashboard() {
       setLoading(true);
       setError('');
       try {
-        const [sum, cats, recent] = await Promise.all([
+        const [sum, cats, recent, fineData] = await Promise.all([
           fetchDashboardSummary(),
           fetchCategorySummary(),
           fetchRecentItems(10),
+          fetchBusinessFine(),
         ]);
         setSummary(sum);
         setCategories(cats);
         setRecentItems(recent);
+        setBusinessFine(fineData);
+        if (!fineData?.isConfigured) {
+          setShowOpeningModal(true);
+        }
       } catch (err) {
         setError(err?.response?.data?.message || 'Failed to load dashboard.');
       } finally {
@@ -49,6 +72,31 @@ export default function Dashboard() {
     };
     loadDashboard();
   }, []);
+
+  const handleSaveOpeningFine = async (e) => {
+    e.preventDefault();
+    setOpeningError('');
+    if (String(openingInput).trim() === '') {
+      setOpeningError('Please enter your Opening Fine (G). Enter 0.000 if starting from zero.');
+      return;
+    }
+    const num = Number(openingInput);
+    if (!Number.isFinite(num) || num < 0) {
+      setOpeningError('Opening Fine (G) must be a valid non-negative number.');
+      return;
+    }
+    setOpeningSaving(true);
+    try {
+      const updated = await saveBusinessOpeningFine(Number(num.toFixed(3)));
+      setBusinessFine(updated);
+      setShowOpeningModal(false);
+      setOpeningInput('');
+    } catch (err) {
+      setOpeningError(err?.response?.data?.message || 'Failed to save opening fine.');
+    } finally {
+      setOpeningSaving(false);
+    }
+  };
 
   const cards = [
     { label: 'Total Jewellery Items', value: summary.total, icon: Package, tone: 'text-stone-800 bg-stone-100' },
@@ -107,6 +155,69 @@ export default function Dashboard() {
           </div>
         ))}
       </div>
+
+      {/* HOW MUCH FINE DO I HAVE? Card */}
+      <button
+        type="button"
+        onClick={() => {
+          if (!businessFine.isConfigured) {
+            setShowOpeningModal(true);
+          } else {
+            setShowFineLedgerModal(true);
+          }
+        }}
+        className="w-full rounded-xl border border-amber-200 bg-gradient-to-r from-amber-50/90 to-white p-5 text-left shadow-sm transition hover:border-amber-400 hover:shadow-md"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-amber-100 text-amber-800">
+                <Scale className="h-4 w-4" />
+              </span>
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-amber-800">
+                  HOW MUCH FINE DO I HAVE?
+                </p>
+                <p className="text-xs text-stone-500">
+                  {businessFine.isConfigured
+                    ? 'Click to view detailed business fine ledger'
+                    : 'Click to set your one-time Opening Fine'}
+                </p>
+              </div>
+            </div>
+            <p className={`mt-3 text-3xl font-extrabold ${businessFine.currentFineBalance < 0 ? 'text-red-700' : 'text-stone-900'}`}>
+              {Number(businessFine.currentFineBalance || 0).toFixed(3)} G
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-lg border border-stone-200 bg-white px-3 py-2">
+              <p className="text-[10px] font-semibold uppercase text-stone-500">Opening Fine</p>
+              <p className="mt-0.5 text-sm font-bold text-stone-900">
+                {businessFine.isConfigured ? `${Number(businessFine.openingFine || 0).toFixed(3)} G` : 'Not Set'}
+              </p>
+            </div>
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2">
+              <p className="text-[10px] font-semibold uppercase text-emerald-700">Fine Received (Jewellers)</p>
+              <p className="mt-0.5 text-sm font-bold text-emerald-800">
+                {Number(businessFine.totalFineReceived || 0).toFixed(3)} G
+              </p>
+            </div>
+            <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2">
+              <p className="text-[10px] font-semibold uppercase text-amber-700">Fine Given (Suppliers)</p>
+              <p className="mt-0.5 text-sm font-bold text-amber-900">
+                {Number(businessFine.totalFineGiven || 0).toFixed(3)} G
+              </p>
+            </div>
+            <div className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2">
+              <p className="text-[10px] font-semibold uppercase text-stone-600">Current Fine Balance</p>
+              <p className="mt-0.5 text-sm font-bold text-stone-900">
+                {Number(businessFine.currentFineBalance || 0).toFixed(3)} G
+              </p>
+            </div>
+          </div>
+        </div>
+      </button>
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Stock Status Distribution */}
@@ -206,6 +317,172 @@ export default function Dashboard() {
           </div>
         )}
       </div>
+
+      {/* One-Time Opening Fine Setup Modal */}
+      {showOpeningModal && !businessFine.isConfigured && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-lg font-bold text-stone-900">SET YOUR OPENING FINE</h2>
+              <button
+                type="button"
+                onClick={() => setShowOpeningModal(false)}
+                className="rounded p-1 hover:bg-stone-100"
+              >
+                <X className="h-5 w-5 text-stone-500" />
+              </button>
+            </div>
+            <p className="mb-4 text-sm text-stone-600">
+              Enter the amount of gold fine already available with your business before starting to use this software.
+            </p>
+            {openingError && (
+              <div className="mb-3 rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">
+                {openingError}
+              </div>
+            )}
+            <form onSubmit={handleSaveOpeningFine} className="space-y-4">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-stone-700">
+                  Opening Fine (G) *
+                </label>
+                <input
+                  type="number"
+                  step="0.001"
+                  min="0"
+                  required
+                  placeholder="e.g., 50.000"
+                  value={openingInput}
+                  onChange={(e) => setOpeningInput(e.target.value)}
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-amber-600 focus:outline-none"
+                />
+                <p className="mt-1 text-[11px] text-stone-400">
+                  This is asked only once and cannot be reset later. Enter 0.000 if starting from zero.
+                </p>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="submit"
+                  disabled={openingSaving}
+                  className="w-full rounded-lg bg-amber-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-amber-800 disabled:opacity-60"
+                >
+                  {openingSaving ? 'SAVING...' : 'SAVE OPENING FINE'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Detailed Business Fine Ledger Modal */}
+      {showFineLedgerModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-stone-200 px-6 py-4">
+              <div>
+                <h2 className="text-lg font-bold text-stone-900">HOW MUCH FINE DO I HAVE? — Detailed Ledger</h2>
+                <p className="text-xs text-stone-500">
+                  Formula: Opening Fine + Total Fine Received from Jewellers − Total Fine Given to Suppliers
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowFineLedgerModal(false)}
+                className="rounded p-1.5 hover:bg-stone-100"
+              >
+                <X className="h-5 w-5 text-stone-500" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 border-b border-stone-200 bg-stone-50 px-6 py-3 sm:grid-cols-4">
+              <div className="rounded-lg border border-stone-200 bg-white px-3 py-2">
+                <p className="text-[10px] font-semibold uppercase text-stone-500">Opening Fine (Read-Only)</p>
+                <p className="text-sm font-bold text-stone-900">
+                  {Number(businessFine.openingFine || 0).toFixed(3)} G
+                </p>
+              </div>
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2">
+                <p className="text-[10px] font-semibold uppercase text-emerald-700">Total Fine Received</p>
+                <p className="text-sm font-bold text-emerald-800">
+                  {Number(businessFine.totalFineReceived || 0).toFixed(3)} G
+                </p>
+              </div>
+              <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
+                <p className="text-[10px] font-semibold uppercase text-amber-700">Total Fine Given</p>
+                <p className="text-sm font-bold text-amber-900">
+                  {Number(businessFine.totalFineGiven || 0).toFixed(3)} G
+                </p>
+              </div>
+              <div className="rounded-lg border border-amber-300 bg-amber-100/70 px-3 py-2">
+                <p className="text-[10px] font-semibold uppercase text-amber-900">Current Fine Balance</p>
+                <p className="text-sm font-extrabold text-stone-900">
+                  {Number(businessFine.currentFineBalance || 0).toFixed(3)} G
+                </p>
+              </div>
+            </div>
+
+            <div className="overflow-auto p-6">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-stone-200 bg-stone-50 uppercase text-stone-500">
+                  <tr>
+                    <th className="px-3 py-2">Date</th>
+                    <th className="px-3 py-2">Transaction Type</th>
+                    <th className="px-3 py-2">Description</th>
+                    <th className="px-3 py-2">Jeweller / Supplier</th>
+                    <th className="px-3 py-2 text-right">Fine Received (G)</th>
+                    <th className="px-3 py-2 text-right">Fine Given (G)</th>
+                    <th className="px-3 py-2 text-right">Running Balance (G)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100">
+                  {(businessFine.ledger || []).length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="px-3 py-8 text-center text-stone-400">
+                        No fine transactions recorded yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    businessFine.ledger.map((row) => (
+                      <tr key={row.id} className="hover:bg-stone-50">
+                        <td className="px-3 py-2 whitespace-nowrap text-stone-600">
+                          <div>
+                            {row.date
+                              ? new Date(row.date).toLocaleDateString('en-IN', {
+                                  timeZone: 'Asia/Kolkata',
+                                })
+                              : '-'}
+                          </div>
+                          {row.transactionType !== 'OPENING FINE' && row.createdAt && (
+                            <div className="text-[11px] text-stone-400">
+                              {new Date(row.createdAt).toLocaleTimeString('en-IN', {
+                                timeZone: 'Asia/Kolkata',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                                hour12: true,
+                              })}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-3 py-2 font-semibold text-stone-900">{row.transactionType}</td>
+                        <td className="px-3 py-2 text-stone-600">{row.description}</td>
+                        <td className="px-3 py-2 text-stone-700">{row.partyName}</td>
+                        <td className="px-3 py-2 text-right font-medium text-emerald-700">
+                          {row.fineReceived > 0 ? Number(row.fineReceived).toFixed(3) : '-'}
+                        </td>
+                        <td className="px-3 py-2 text-right font-medium text-amber-800">
+                          {row.fineGiven > 0 ? Number(row.fineGiven).toFixed(3) : '-'}
+                        </td>
+                        <td className={`px-3 py-2 text-right font-bold ${row.runningBalance < 0 ? 'text-red-700' : 'text-stone-900'}`}>
+                          {Number(row.runningBalance || 0).toFixed(3)}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
