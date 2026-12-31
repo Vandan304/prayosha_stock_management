@@ -33,6 +33,26 @@ const nextCode = async (prefix, Model, field, pad = 4) => {
   throw new Error(`Unable to generate unique ${prefix} code.`);
 };
 
+const nextLedgerSequence = async () => {
+  const counter = await Counter.findOneAndUpdate(
+    { counterKey: 'SUPPLIER_LEDGER_SEQ' },
+    { $inc: { sequence: 1 }, $setOnInsert: { prefix: 'SLS' } },
+    { new: true, upsert: true }
+  );
+  return counter.sequence;
+};
+
+const parsePurchaseDate = (input) => {
+  if (!input) return new Date();
+  const str = String(input).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    const [y, m, d] = str.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d, 12, 0, 0, 0));
+  }
+  const dt = new Date(str);
+  return Number.isNaN(dt.getTime()) ? new Date() : dt;
+};
+
 const parsePurchaseWeightsAndRate = (payload = {}) => {
   const grossWeight = Number(payload.grossWeight);
   const netWeight = Number(payload.netWeight);
@@ -104,10 +124,12 @@ export const createPurchase = async (payload, adminId) => {
   }
 
   const purchaseNumber = await nextCode('PUR', Purchase, 'purchaseNumber', 4);
+  const sequence = await nextLedgerSequence();
 
   const purchase = await Purchase.create({
     purchaseNumber,
-    purchaseDate: purchaseDate ? new Date(purchaseDate) : new Date(),
+    purchaseDate: parsePurchaseDate(purchaseDate),
+    sequence,
     supplier: supplier ? supplier._id : null,
     supplierNameSnapshot: supplier ? supplier.name : '',
     supplierCodeSnapshot: supplier ? supplier.supplierCode : '',
@@ -207,6 +229,10 @@ export const updatePurchase = async (purchaseId, payload, adminId) => {
 
   if (payload.supplierInvoiceNumber !== undefined) {
     purchase.supplierInvoiceNumber = String(payload.supplierInvoiceNumber || '').trim();
+  }
+
+  if (payload.purchaseDate !== undefined && payload.purchaseDate !== null && String(payload.purchaseDate).trim() !== '') {
+    purchase.purchaseDate = parsePurchaseDate(payload.purchaseDate);
   }
 
   purchase.grossWeight = grossWeight;

@@ -6,6 +6,39 @@ import Purchase from '../models/Purchase.js';
 import recordAuditLog from './auditLogService.js';
 
 const round3 = (v) => Number((Number(v) || 0).toFixed(3));
+const APP_TIMEZONE = process.env.APP_TIMEZONE || 'Asia/Kolkata';
+
+const toCalendarDateKey = (value) => {
+  if (!value) return '0000-00-00';
+  const dt = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(dt.getTime())) return '0000-00-00';
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: APP_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(dt);
+};
+
+const parseTxnDate = (input) => {
+  if (!input) return new Date();
+  const str = String(input).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    const [y, m, d] = str.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d, 12, 0, 0, 0));
+  }
+  const dt = new Date(str);
+  return Number.isNaN(dt.getTime()) ? null : dt;
+};
+
+const nextLedgerSequence = async () => {
+  const counter = await Counter.findOneAndUpdate(
+    { counterKey: 'SUPPLIER_LEDGER_SEQ' },
+    { $inc: { sequence: 1 }, $setOnInsert: { prefix: 'SLS' } },
+    { new: true, upsert: true }
+  );
+  return counter.sequence;
+};
 
 const classifyGoldBalance = (balance) => {
   const b = round3(balance);
@@ -40,12 +73,12 @@ export const computeSupplierGoldLedger = async (supplierId) => {
       status: 'Active',
       fineWeight: { $gt: 0 },
     })
-      .select('purchaseNumber purchaseDate fineWeight notes createdAt')
-      .sort({ purchaseDate: 1, createdAt: 1 })
+      .select('purchaseNumber purchaseDate fineWeight notes createdAt sequence')
+      .sort({ purchaseDate: 1, createdAt: 1, sequence: 1 })
       .lean(),
     SupplierGoldTransaction.find({ supplier: supplier._id })
       .populate('createdBy', 'username name')
-      .sort({ transactionDate: 1, createdAt: 1 }),
+      .sort({ transactionDate: 1, createdAt: 1, sequence: 1 }),
   ]);
 
   const rawEvents = [];
@@ -53,12 +86,15 @@ export const computeSupplierGoldLedger = async (supplierId) => {
 
   if (openingGoldBalance > 0 && !hasOpeningTxn) {
     rawEvents.push({
-      sortDate: new Date(supplier.createdAt || 0).getTime(),
+      dateKey: toCalendarDateKey(supplier.createdAt),
       sortCreatedAt: new Date(supplier.createdAt || 0).getTime(),
+      sortSequence: 0,
       sortOrder: 0,
       id: `OPENING-${supplier._id}`,
       transactionId: 'OPENING',
       date: supplier.createdAt,
+      createdAt: supplier.createdAt,
+      sequence: 0,
       transactionType: 'Opening Fine',
       description: 'Previous pending fine',
       fineIn: openingGoldBalance,
@@ -76,13 +112,20 @@ export const computeSupplierGoldLedger = async (supplierId) => {
   for (const p of purchases) {
     const fw = round3(p.fineWeight || 0);
     if (fw <= 0) continue;
+    const effectiveDate = p.purchaseDate || p.createdAt;
+    const effectiveCreatedAt = p.createdAt || p.purchaseDate;
     rawEvents.push({
-      sortDate: new Date(p.purchaseDate || p.createdAt || 0).getTime(),
-      sortCreatedAt: new Date(p.createdAt || p.purchaseDate || 0).getTime(),
+      dateKey: toCalendarDateKey(effectiveDate),
+      sortCreatedAt: new Date(effectiveCreatedAt || 0).getTime(),
+      sortSequence: Number(p.sequence || 0),
       sortOrder: 1,
       id: `PUR-${p._id}`,
       transactionId: p.purchaseNumber,
-      date: p.purchaseDate || p.createdAt,
+      purchaseId: String(p._id),
+      purchaseNumber: p.purchaseNumber,
+      date: effectiveDate,
+      createdAt: effectiveCreatedAt,
+      sequence: Number(p.sequence || 0),
       transactionType: 'PURCHASE FINE',
       description: `Purchase ${p.purchaseNumber}`,
       purchaseFine: fw,
@@ -111,13 +154,18 @@ export const computeSupplierGoldLedger = async (supplierId) => {
     const rcAmount = Number(t.rateCutAmount || 0);
     const rcRate = Number(t.todaysRate || 0);
     const rcWeight = round3(t.rateCutWeight || (isRateCutGiven ? fw : 0));
+    const effectiveDate = t.transactionDate || t.createdAt;
+    const effectiveCreatedAt = t.createdAt || t.transactionDate;
     rawEvents.push({
-      sortDate: new Date(t.transactionDate || t.createdAt || 0).getTime(),
-      sortCreatedAt: new Date(t.createdAt || t.transactionDate || 0).getTime(),
+      dateKey: toCalendarDateKey(effectiveDate),
+      sortCreatedAt: new Date(effectiveCreatedAt || 0).getTime(),
+      sortSequence: Number(t.sequence || 0),
       sortOrder: isOpeningGiven ? 0 : 1,
       id: String(t._id),
       transactionId: t.transactionId,
-      date: t.transactionDate || t.createdAt,
+      date: effectiveDate,
+      createdAt: effectiveCreatedAt,
+      sequence: Number(t.sequence || 0),
       transactionType: isOpeningGiven
         ? 'Opening Fine'
         : isFineGiven
@@ -154,16 +202,20 @@ export const computeSupplierGoldLedger = async (supplierId) => {
 
   // Deterministic chronological ordering:
   // 1) Opening Fine always first (sortOrder 0)
-  // 2) Transaction date ascending
-  // 3) Creation timestamp ascending
-  // 4) Transaction ID ascending
+  // 2) Transaction calendar date ascending (YYYY-MM-DD in app timezone)
+  // 3) Actual transaction timestamp ascending (createdAt)
+  // 4) Stable persisted sequence number ascending
+  // 5) Final tie-breaker: Transaction ID ascending
   rawEvents.sort((a, b) => {
     const aIsOpening = a.sortOrder === 0 ? 0 : 1;
     const bIsOpening = b.sortOrder === 0 ? 0 : 1;
     if (aIsOpening !== bIsOpening) return aIsOpening - bIsOpening;
-    if (a.sortDate !== b.sortDate) return a.sortDate - b.sortDate;
+    if (a.dateKey !== b.dateKey) return a.dateKey.localeCompare(b.dateKey);
     if ((a.sortCreatedAt || 0) !== (b.sortCreatedAt || 0)) {
       return (a.sortCreatedAt || 0) - (b.sortCreatedAt || 0);
+    }
+    if ((a.sortSequence || 0) !== (b.sortSequence || 0)) {
+      return (a.sortSequence || 0) - (b.sortSequence || 0);
     }
     return String(a.transactionId || '').localeCompare(String(b.transactionId || ''));
   });
@@ -183,7 +235,7 @@ export const computeSupplierGoldLedger = async (supplierId) => {
     ) {
       totalFineGiven = round3(totalFineGiven + ev.fineOut);
     }
-    const { sortDate, sortCreatedAt, sortOrder, ...row } = ev;
+    const { dateKey, sortCreatedAt, sortSequence, sortOrder, ...row } = ev;
     return {
       ...row,
       balance: running,
@@ -260,16 +312,16 @@ export const recordSupplierFineGiven = async (supplierId, payload, adminId) => {
     totalFineGiven = round3(pureFineWeight + rateCutWeight);
   }
 
-  const transactionDate = payload.transactionDate
-    ? new Date(payload.transactionDate)
-    : new Date();
-  if (Number.isNaN(transactionDate.getTime())) {
+  const transactionDate = parseTxnDate(payload.transactionDate);
+  if (!transactionDate) {
     throw createError('Invalid transaction date.', 400);
   }
 
   const transactionId = await nextGoldTxnId();
+  const sequence = await nextLedgerSequence();
   const txn = await SupplierGoldTransaction.create({
     transactionId,
+    sequence,
     supplier: supplier._id,
     transactionType,
     paymentMode: rawMode,
@@ -378,8 +430,10 @@ export const createSupplier = async (payload, adminId) => {
 
   if (openingGoldBalance > 0) {
     const openingTxnId = await nextGoldTxnId();
+    const openingSequence = await nextLedgerSequence();
     await SupplierGoldTransaction.create({
       transactionId: openingTxnId,
+      sequence: openingSequence,
       supplier: supplier._id,
       transactionType: 'OPENING_FINE_GIVEN',
       fineWeight: openingGoldBalance,

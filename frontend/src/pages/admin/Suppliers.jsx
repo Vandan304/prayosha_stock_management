@@ -401,8 +401,24 @@ export default function Suppliers() {
                           ) : (
                             details.ledger.map((row) => (
                               <tr key={row.id} className="hover:bg-stone-50">
-                                <td className="px-3 py-2 text-stone-600">
-                                  {row.date ? new Date(row.date).toLocaleDateString() : '-'}
+                                <td className="px-3 py-2 text-stone-600 whitespace-nowrap">
+                                  <div>
+                                    {row.date
+                                      ? new Date(row.date).toLocaleDateString('en-IN', {
+                                          timeZone: 'Asia/Kolkata',
+                                        })
+                                      : '-'}
+                                  </div>
+                                  {row.transactionType !== 'Opening Fine' && row.createdAt && (
+                                    <div className="text-[11px] text-stone-400">
+                                      {new Date(row.createdAt).toLocaleTimeString('en-IN', {
+                                        timeZone: 'Asia/Kolkata',
+                                        hour: '2-digit',
+                                        minute: '2-digit',
+                                        hour12: true,
+                                      })}
+                                    </div>
+                                  )}
                                 </td>
                                 <td className="px-3 py-2 font-medium text-stone-900">{row.transactionType}</td>
                                 <td className="px-3 py-2 text-stone-600">

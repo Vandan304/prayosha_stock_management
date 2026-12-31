@@ -81,6 +81,7 @@ const purchaseSchema = new mongoose.Schema(
       default: 'Active',
     },
     notes: { type: String, trim: true, default: '', maxlength: 1000 },
+    sequence: { type: Number, default: 0, index: true },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin', required: true },
   },
   {

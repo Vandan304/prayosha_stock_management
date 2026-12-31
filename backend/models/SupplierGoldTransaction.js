@@ -63,6 +63,11 @@ const supplierGoldTransactionSchema = new mongoose.Schema(
       ref: 'Purchase',
       default: null,
     },
+    sequence: {
+      type: Number,
+      default: 0,
+      index: true,
+    },
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Admin',
