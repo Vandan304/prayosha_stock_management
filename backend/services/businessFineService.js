@@ -83,7 +83,8 @@ export const getBusinessFineSummaryAndLedger = async () => {
       entryType: 'RECEIPT',
       source: { $in: ['Bill', 'Independent'] },
     })
-      .populate('jeweller', 'name jewellerCode')
+      .populate('jeweller', 'jewellerName ownerName city')
+      .populate('bill', 'billNumber jewellerNameSnapshot')
       .sort({ transactionDate: 1, createdAt: 1 }),
     SupplierGoldTransaction.find({
       transactionType: { $in: ['FINE_GIVEN', 'RATE_CUT_GIVEN', 'BOTH_GIVEN'] },
@@ -125,7 +126,10 @@ export const getBusinessFineSummaryAndLedger = async () => {
     if (actualReceived <= 0) continue;
 
     const effectiveDate = t.transactionDate || t.createdAt;
-    const jewellerName = t.jeweller?.name || 'Unknown Jeweller';
+    const jewellerName =
+      t.jeweller?.jewellerName ||
+      t.bill?.jewellerNameSnapshot ||
+      'Jeweller Not Linked';
     const descParts = [];
     if (t.selectionType && t.selectionType !== 'None') descParts.push(t.selectionType);
     if (t.billNumber) descParts.push(`Bill ${t.billNumber}`);

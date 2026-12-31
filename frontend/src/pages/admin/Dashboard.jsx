@@ -187,13 +187,7 @@ export default function Dashboard() {
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-lg border border-stone-200 bg-white px-3 py-2">
-              <p className="text-[10px] font-semibold uppercase text-stone-500">Opening Fine</p>
-              <p className="mt-0.5 text-sm font-bold text-stone-900">
-                {businessFine.isConfigured ? `${Number(businessFine.openingFine || 0).toFixed(3)} G` : 'Not Set'}
-              </p>
-            </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2">
               <p className="text-[10px] font-semibold uppercase text-emerald-700">Fine Received (Jewellers)</p>
               <p className="mt-0.5 text-sm font-bold text-emerald-800">
