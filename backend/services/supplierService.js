@@ -203,7 +203,7 @@ export const computeSupplierGoldLedger = async (supplierId) => {
       currentGoldBalance,
       balanceStatus: classifyGoldBalance(currentGoldBalance),
     },
-    ledger,
+    ledger: ledger.reverse(),
   };
 };
 
