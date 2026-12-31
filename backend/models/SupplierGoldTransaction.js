@@ -19,7 +19,7 @@ const supplierGoldTransactionSchema = new mongoose.Schema(
     },
     transactionType: {
       type: String,
-      enum: ['FINE_GIVEN', 'FINE_RECEIVED', 'ADJUSTMENT'],
+      enum: ['OPENING_FINE_GIVEN', 'FINE_GIVEN', 'FINE_RECEIVED', 'ADJUSTMENT'],
       required: true,
       index: true,
     },

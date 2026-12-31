@@ -49,18 +49,20 @@ export const computeSupplierGoldLedger = async (supplierId) => {
   ]);
 
   const rawEvents = [];
+  const hasOpeningTxn = txns.some((t) => t.transactionType === 'OPENING_FINE_GIVEN');
 
-  if (openingGoldBalance > 0) {
+  if (openingGoldBalance > 0 && !hasOpeningTxn) {
     rawEvents.push({
       sortDate: new Date(supplier.createdAt || 0).getTime(),
       sortOrder: 0,
       id: `OPENING-${supplier._id}`,
       transactionId: 'OPENING',
       date: supplier.createdAt,
-      transactionType: 'Opening Balance',
-      description: 'Opening fine given',
+      transactionType: 'Opening Fine Given',
+      description: 'Fine already given before software',
       fineIn: 0,
       fineOut: openingGoldBalance,
+      affectsBalance: false,
       notes: '',
       createdBy: '',
     });
@@ -79,6 +81,7 @@ export const computeSupplierGoldLedger = async (supplierId) => {
       description: `Purchase ${p.purchaseNumber}`,
       fineIn: fw,
       fineOut: 0,
+      affectsBalance: true,
       notes: p.notes || '',
       createdBy: '',
     });
@@ -87,26 +90,32 @@ export const computeSupplierGoldLedger = async (supplierId) => {
   for (const t of txns) {
     const fw = round3(t.fineWeight || 0);
     if (fw <= 0) continue;
+    const isOpeningGiven = t.transactionType === 'OPENING_FINE_GIVEN';
     const isGiven = t.transactionType === 'FINE_GIVEN';
     const isReceived = t.transactionType === 'FINE_RECEIVED';
     rawEvents.push({
       sortDate: new Date(t.transactionDate || t.createdAt || 0).getTime(),
-      sortOrder: 2,
+      sortOrder: isOpeningGiven ? 0 : 2,
       id: String(t._id),
       transactionId: t.transactionId,
       date: t.transactionDate || t.createdAt,
-      transactionType: isGiven
-        ? 'Fine Given'
-        : isReceived
-          ? 'Fine Received'
-          : 'Adjustment',
-      description: isGiven
-        ? 'Fine given to supplier'
-        : isReceived
-          ? 'Fine received from supplier'
-          : 'Balance adjustment',
+      transactionType: isOpeningGiven
+        ? 'Opening Fine Given'
+        : isGiven
+          ? 'Additional Fine Given'
+          : isReceived
+            ? 'Fine Received'
+            : 'Adjustment',
+      description: isOpeningGiven
+        ? 'Fine already given before software'
+        : isGiven
+          ? 'Fine given to supplier'
+          : isReceived
+            ? 'Fine received from supplier'
+            : 'Balance adjustment',
       fineIn: isReceived ? fw : 0,
-      fineOut: isGiven ? fw : 0,
+      fineOut: isOpeningGiven || isGiven ? fw : 0,
+      affectsBalance: !isOpeningGiven,
       notes: t.notes || '',
       createdBy: t.createdBy?.name || t.createdBy?.username || '',
     });
@@ -119,28 +128,32 @@ export const computeSupplierGoldLedger = async (supplierId) => {
   let totalFineGiven = 0;
 
   const ledger = rawEvents.map((ev) => {
-    running = round3(running + ev.fineIn - ev.fineOut);
+    if (ev.affectsBalance !== false) {
+      running = round3(running + ev.fineIn - ev.fineOut);
+    }
     if (ev.transactionType === 'Fine Received') {
       totalFineReceived = round3(totalFineReceived + ev.fineIn);
-    } else if (ev.transactionType === 'Fine Given') {
+    } else if (ev.transactionType === 'Additional Fine Given') {
       totalFineGiven = round3(totalFineGiven + ev.fineOut);
     }
+    const { affectsBalance, ...row } = ev;
     return {
-      ...ev,
+      ...row,
       balance: running,
     };
   });
 
-  const currentGoldBalance = round3(
-    totalFineReceived - (openingGoldBalance + totalFineGiven)
-  );
+  // Opening Fine Given is historical only and must not create an initial debit.
+  const currentGoldBalance = round3(totalFineReceived - totalFineGiven);
 
   return {
     supplier,
     summary: {
       openingGoldBalance,
+      openingFineGiven: openingGoldBalance,
       totalFineReceived,
       totalFineGiven,
+      additionalFineGiven: totalFineGiven,
       currentGoldBalance,
       balanceStatus: classifyGoldBalance(currentGoldBalance),
     },
@@ -261,6 +274,19 @@ export const createSupplier = async (payload, adminId) => {
     isActive: true,
   });
 
+  if (openingGoldBalance > 0) {
+    const openingTxnId = await nextGoldTxnId();
+    await SupplierGoldTransaction.create({
+      transactionId: openingTxnId,
+      supplier: supplier._id,
+      transactionType: 'OPENING_FINE_GIVEN',
+      fineWeight: openingGoldBalance,
+      transactionDate: supplier.createdAt || new Date(),
+      notes: 'Fine already given before software',
+      createdBy: adminId,
+    });
+  }
+
   await recordAuditLog({
     action: 'SUPPLIER_CREATED',
     entityType: 'Admin',
@@ -331,15 +357,17 @@ export const listSuppliers = async (query = {}) => {
     const openingGoldBalance = round3(sup.openingGoldBalance || 0);
     const totalFineReceived = round3((st.totalFineReceived || 0) + (receivedTxnMap.get(sid) || 0));
     const totalFineGiven = round3(givenMap.get(sid) || 0);
-    const goldBalance = round3(totalFineReceived - (openingGoldBalance + totalFineGiven));
+    const goldBalance = round3(totalFineReceived - totalFineGiven);
     return {
       ...sup,
       totalPurchases: st.totalPurchases,
       totalPurchaseValue: Number(st.totalValue.toFixed(2)),
       outstandingBalance: Number(st.totalBalance.toFixed(2)),
       openingGoldBalance,
+      openingFineGiven: openingGoldBalance,
       totalFineReceived,
       totalFineGiven,
+      additionalFineGiven: totalFineGiven,
       goldBalance,
       goldBalanceStatus: classifyGoldBalance(goldBalance),
     };
