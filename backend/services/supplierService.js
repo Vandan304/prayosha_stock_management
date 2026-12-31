@@ -34,15 +34,7 @@ export const computeSupplierGoldLedger = async (supplierId) => {
 
   const openingGoldBalance = round3(supplier.openingGoldBalance || 0);
 
-  const [purchases, txns] = await Promise.all([
-    Purchase.find({
-      supplier: supplier._id,
-      status: 'Active',
-      fineWeight: { $gt: 0 },
-    })
-      .select('purchaseNumber purchaseDate fineWeight notes createdAt')
-      .sort({ purchaseDate: 1, createdAt: 1 })
-      .lean(),
+  const [txns] = await Promise.all([
     SupplierGoldTransaction.find({ supplier: supplier._id })
       .populate('createdBy', 'username name')
       .sort({ transactionDate: 1, createdAt: 1 }),
@@ -69,30 +61,6 @@ export const computeSupplierGoldLedger = async (supplierId) => {
       rateCutWeight: 0,
       totalFineGiven: 0,
       notes: '',
-      createdBy: '',
-    });
-  }
-
-  for (const p of purchases) {
-    const fw = round3(p.fineWeight || 0);
-    if (fw <= 0) continue;
-    rawEvents.push({
-      sortDate: new Date(p.purchaseDate || p.createdAt || 0).getTime(),
-      sortCreatedAt: new Date(p.createdAt || p.purchaseDate || 0).getTime(),
-      sortOrder: 1,
-      id: `PUR-${p._id}`,
-      transactionId: p.purchaseNumber,
-      date: p.purchaseDate || p.createdAt,
-      transactionType: 'Fine Received',
-      description: `Purchase ${p.purchaseNumber}`,
-      fineIn: fw,
-      fineOut: 0,
-      fineGiven: 0,
-      todaysRate: 0,
-      rateCutAmount: 0,
-      rateCutWeight: 0,
-      totalFineGiven: 0,
-      notes: p.notes || '',
       createdBy: '',
     });
   }
@@ -460,9 +428,9 @@ export const listSuppliers = async (query = {}) => {
       totalFineReceived: 0,
     };
     const openingGoldBalance = round3(sup.openingGoldBalance || 0);
-    const totalFineReceived = round3((st.totalFineReceived || 0) + (receivedTxnMap.get(sid) || 0));
     const totalFineGiven = round3(givenMap.get(sid) || 0);
-    const goldBalance = round3(openingGoldBalance + totalFineReceived - totalFineGiven);
+    // Stock purchases must NOT automatically affect Supplier Gold Balance.
+    const goldBalance = round3(openingGoldBalance - totalFineGiven);
     return {
       ...sup,
       totalPurchases: st.totalPurchases,
@@ -470,7 +438,7 @@ export const listSuppliers = async (query = {}) => {
       outstandingBalance: Number(st.totalBalance.toFixed(2)),
       openingGoldBalance,
       openingFineGiven: openingGoldBalance,
-      totalFineReceived,
+      totalFineReceived: 0,
       totalFineGiven,
       additionalFineGiven: totalFineGiven,
       goldBalance,
