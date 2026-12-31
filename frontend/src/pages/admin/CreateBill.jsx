@@ -1216,42 +1216,147 @@ export default function CreateBill() {
         </div>
       </div>
 
-      {/* DIRECT CHUNI ENTRY (not an inventory item, no QR required) */}
+      {/* CHUNI DETAILS (not an inventory item, no QR required) */}
       <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm print:hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-sm font-bold text-stone-900">Direct Chuni Entry</h2>
-            <p className="text-xs text-stone-500">
-              Add Chuni using Gross Weight, Net Weight, Touch and Wastage (Fine = Net Weight × (Touch + Wastage) / 100).
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setEditingChuniId(null);
-              setChuniForm({ grossWeight: '', netWeight: '', touch: '', wastage: '' });
-              setChuniError('');
-              setChuniModalOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-800"
-          >
-            + ADD CHUNI
-          </button>
+        <div className="mb-3">
+          <h2 className="text-sm font-bold uppercase tracking-wide text-stone-900">CHUNI DETAILS</h2>
+          <p className="text-xs text-stone-500">
+            Fine = Net Weight × (Touch + Wastage) / 100
+          </p>
         </div>
 
+        <form onSubmit={handleSaveChuni} className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6 items-end">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-stone-700">
+                Gross Weight (G) *
+              </label>
+              <input
+                type="number"
+                step="0.001"
+                min="0.001"
+                required
+                placeholder="e.g., 5.000"
+                value={chuniForm.grossWeight}
+                onChange={(e) => {
+                  setChuniForm({ ...chuniForm, grossWeight: e.target.value });
+                  if (chuniError) setChuniError('');
+                }}
+                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-amber-600 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-stone-700">
+                Net Weight (G) *
+              </label>
+              <input
+                type="number"
+                step="0.001"
+                min="0.001"
+                required
+                placeholder="e.g., 5.000"
+                value={chuniForm.netWeight}
+                onChange={(e) => {
+                  setChuniForm({ ...chuniForm, netWeight: e.target.value });
+                  if (chuniError) setChuniError('');
+                }}
+                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-amber-600 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-stone-700">
+                Touch *
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                min="0.01"
+                required
+                placeholder="e.g., 92"
+                value={chuniForm.touch}
+                onChange={(e) => {
+                  setChuniForm({ ...chuniForm, touch: e.target.value });
+                  if (chuniError) setChuniError('');
+                }}
+                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-amber-600 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-stone-700">
+                Wastage (Wst) *
+              </label>
+              <input
+                type="number"
+                step="0.001"
+                min="0"
+                required
+                placeholder="e.g., 2.500"
+                value={chuniForm.wastage}
+                onChange={(e) => {
+                  setChuniForm({ ...chuniForm, wastage: e.target.value });
+                  if (chuniError) setChuniError('');
+                }}
+                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-amber-600 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-stone-700">
+                Fine (G)
+              </label>
+              <input
+                type="text"
+                readOnly
+                value={computedChuniFine.toFixed(3)}
+                className="w-full rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900 focus:outline-none"
+              />
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                className="flex-1 rounded-lg bg-amber-700 px-3 py-2 text-xs font-bold uppercase text-white hover:bg-amber-800"
+              >
+                {editingChuniId ? 'Update Chuni' : 'ADD CHUNI'}
+              </button>
+              {editingChuniId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingChuniId(null);
+                    setChuniForm({ grossWeight: '', netWeight: '', touch: '', wastage: '' });
+                    setChuniError('');
+                  }}
+                  className="rounded-lg border border-stone-300 px-2.5 py-2 text-xs font-medium text-stone-700 hover:bg-stone-50"
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
+          </div>
+
+          {chuniError && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+              {chuniError}
+            </div>
+          )}
+        </form>
+
         {chuniEntries.length > 0 && (
-          <div className="mt-3 overflow-x-auto rounded-lg border border-stone-200">
+          <div className="mt-4 overflow-x-auto rounded-lg border border-stone-200">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-stone-200 bg-stone-50 uppercase text-stone-600">
                 <tr>
                   <th className="px-3 py-2">Description</th>
-                  <th className="px-3 py-2 text-center">Pcs</th>
                   <th className="px-3 py-2 text-right">G. Wt</th>
                   <th className="px-3 py-2 text-right">Less Wt</th>
                   <th className="px-3 py-2 text-right">Net Wt</th>
                   <th className="px-3 py-2 text-right">Touch</th>
                   <th className="px-3 py-2 text-right">Wst</th>
-                  <th className="px-3 py-2 text-right">Fine (g)</th>
+                  <th className="px-3 py-2 text-right">Fine</th>
                   <th className="px-3 py-2 text-right">Action</th>
                 </tr>
               </thead>
@@ -1263,13 +1368,12 @@ export default function CreateBill() {
                   return (
                   <tr key={c.id}>
                     <td className="px-3 py-2 font-bold text-stone-900">CHUNI</td>
-                    <td className="px-3 py-2 text-center text-stone-500">-</td>
-                    <td className="px-3 py-2 text-right text-stone-700">{gw.toFixed(3)} g</td>
-                    <td className="px-3 py-2 text-right text-stone-700">{lw.toFixed(3)} g</td>
-                    <td className="px-3 py-2 text-right text-stone-700">{nw.toFixed(3)} g</td>
+                    <td className="px-3 py-2 text-right text-stone-700">{gw.toFixed(3)}</td>
+                    <td className="px-3 py-2 text-right text-stone-700">{lw.toFixed(3)}</td>
+                    <td className="px-3 py-2 text-right text-stone-700">{nw.toFixed(3)}</td>
                     <td className="px-3 py-2 text-right text-stone-700">{Number(c.touch).toFixed(0)}</td>
                     <td className="px-3 py-2 text-right text-stone-700">{Number(c.wastage).toFixed(3)}</td>
-                    <td className="px-3 py-2 text-right font-bold text-amber-800">{Number(c.fineWeight).toFixed(3)} g</td>
+                    <td className="px-3 py-2 text-right font-bold text-amber-800">{Number(c.fineWeight).toFixed(3)}</td>
                     <td className="px-3 py-2 text-right">
                       <div className="flex justify-end gap-2">
                         <button
@@ -1283,7 +1387,6 @@ export default function CreateBill() {
                               wastage: String(c.wastage),
                             });
                             setChuniError('');
-                            setChuniModalOpen(true);
                           }}
                           className="text-xs font-semibold text-amber-800 hover:underline"
                         >
