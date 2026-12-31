@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -220,7 +220,7 @@ export default function CreateBill() {
 
       if (scannedItem.status === 'Sold') {
         setScanError(
-          `This item has already been sold. It cannot be added to another bill. (${scannedItem.objectId} — ${scannedItem.objectName} · Status: SOLD)`
+          `This item has already been sold. It cannot be added to another bill. (${scannedItem.objectId} â€” ${scannedItem.objectName} Â· Status: SOLD)`
         );
         return;
       }
@@ -242,7 +242,7 @@ export default function CreateBill() {
       const grossWeight = round3(scannedItem.grossWeight);
       const netWeight = round3(scannedItem.netWeight);
       const lessWeight = round3(Math.max(0, grossWeight - netWeight));
-      const wst = ''; // Manual entry only — never assumed
+      const wst = ''; // Manual entry only â€” never assumed
       const fineWeight = computeFine(netWeight, touch, 0);
       const amount = scannedItem.rsPrice ? Number(scannedItem.rsPrice) : 0;
 
@@ -269,7 +269,7 @@ export default function CreateBill() {
 
       setItems((prev) => [...prev, newRow]);
       setScanSuccess(
-        `Added ${scannedItem.objectId} (${scannedItem.objectName}${scannedItem.jewelleryType ? ` · ${scannedItem.jewelleryType}` : ''} · ${purity}) — enter Wst.`
+        `Added ${scannedItem.objectId} (${scannedItem.objectName}${scannedItem.jewelleryType ? ` Â· ${scannedItem.jewelleryType}` : ''} Â· ${purity}) â€” enter Wst.`
       );
     } catch (err) {
       setScanError(err?.response?.data?.message || 'Invalid or unauthorized QR token.');
@@ -366,7 +366,7 @@ export default function CreateBill() {
 
     setItems((prev) => [...prev, newRow]);
     setScanSuccess(
-      `Added ${scannedItem.objectId} — ${itemDescription} (${grossWeight.toFixed(3)} g Gross / ${netWeight.toFixed(3)} g Net · ${purity}) — enter Wst.`
+      `Added ${scannedItem.objectId} â€” ${itemDescription} (${grossWeight.toFixed(3)} g Gross / ${netWeight.toFixed(3)} g Net Â· ${purity}) â€” enter Wst.`
     );
     setPendingPBItem(null);
   };
@@ -697,9 +697,9 @@ export default function CreateBill() {
                   Bill {finalizedBill.billNumber} Finalized Successfully
                 </h1>
                 <p className="text-xs text-stone-600">
-                  Jeweller: {finalizedBill.jewellerSnapshot?.jewellerName} · Remaining Fine:{' '}
-                  <strong>{Number(finalizedBill.remainingFine || 0).toFixed(3)} gm</strong> · Due Date:{' '}
-                  <strong>{finalizedBill.dueDate ? finalizedBill.dueDate.split('-').reverse().join('-') : '—'}</strong>
+                  Jeweller: {finalizedBill.jewellerSnapshot?.jewellerName} Â· Remaining Fine:{' '}
+                  <strong>{Number(finalizedBill.remainingFine || 0).toFixed(3)} gm</strong> Â· Due Date:{' '}
+                  <strong>{finalizedBill.dueDate ? finalizedBill.dueDate.split('-').reverse().join('-') : 'â€”'}</strong>
                 </p>
               </div>
             </div>
@@ -770,7 +770,7 @@ export default function CreateBill() {
             </div>
             <div>
               <p className="text-xs text-stone-500">Date &amp; Time</p>
-              <p className="font-medium text-stone-800">{billDate.split('-').reverse().join('-')} · {billTime}</p>
+              <p className="font-medium text-stone-800">{billDate.split('-').reverse().join('-')} Â· {billTime}</p>
             </div>
             <div className="col-span-2 text-xs text-stone-500">
               Due Date is entered at the end of the bill before finalizing.
@@ -884,9 +884,9 @@ export default function CreateBill() {
                   Bill {finalizedBill.billNumber} Finalized Successfully
                 </h1>
                 <p className="text-xs text-stone-600">
-                  Jeweller: {finalizedBill.jewellerSnapshot?.jewellerName} · Remaining Fine:{' '}
-                  <strong>{Number(finalizedBill.remainingFine || 0).toFixed(3)} gm</strong> · Due Date:{' '}
-                  <strong>{finalizedBill.dueDate ? finalizedBill.dueDate.split('-').reverse().join('-') : '—'}</strong>
+                  Jeweller: {finalizedBill.jewellerSnapshot?.jewellerName} Â· Remaining Fine:{' '}
+                  <strong>{Number(finalizedBill.remainingFine || 0).toFixed(3)} gm</strong> Â· Due Date:{' '}
+                  <strong>{finalizedBill.dueDate ? finalizedBill.dueDate.split('-').reverse().join('-') : 'â€”'}</strong>
                 </p>
               </div>
             </div>
@@ -953,7 +953,7 @@ export default function CreateBill() {
                         </div>
                       </td>
                       <td className="px-2 py-2 text-stone-700">
-                        {group.jewelleryType || '—'}
+                        {group.jewelleryType || 'â€”'}
                       </td>
                       <td className="px-2 py-2 font-semibold">{group.pcs}</td>
                       <td className="px-2 py-2">{Number(group.grossWeight).toFixed(3)}</td>
@@ -1010,9 +1010,9 @@ export default function CreateBill() {
                       <tr key={m.objectId} className="bg-stone-50 text-[11px] text-stone-600">
                         <td className="px-2 py-1.5" />
                         <td className="px-2 py-1.5 pl-7">
-                          <span className="font-semibold text-stone-800">{m.objectId}</span> — {m.itemDescription}
+                          <span className="font-semibold text-stone-800">{m.objectId}</span> â€” {m.itemDescription}
                         </td>
-                        <td className="px-2 py-1.5">{m.jewelleryType || '—'}</td>
+                        <td className="px-2 py-1.5">{m.jewelleryType || 'â€”'}</td>
                         <td className="px-2 py-1.5">1</td>
                         <td className="px-2 py-1.5">{Number(m.grossWeight).toFixed(3)}</td>
                         <td className="px-2 py-1.5">{Number(m.lessWeight).toFixed(3)}</td>
@@ -1042,186 +1042,12 @@ export default function CreateBill() {
         </table>
       </div>
 
-      {/* SECTION 5: Separate 22K / 18K & Combined Summaries */}
-      <div className="grid gap-4 md:grid-cols-3 print:hidden">
-        <div className="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50/40 p-4 text-xs">
-          <h3 className="text-sm font-bold text-amber-900">22K Summary (Touch: 92)</h3>
-          <div className="flex justify-between"><span>Items / Pcs</span><span className="font-semibold">{totals.summary22K.itemCount} / {totals.summary22K.totalPcs}</span></div>
-          <div className="flex justify-between"><span>Gross Weight</span><span className="font-semibold">{totals.summary22K.totalGrossWeight.toFixed(3)} g</span></div>
-          <div className="flex justify-between"><span>Less Weight</span><span className="font-semibold">{totals.summary22K.totalLessWeight.toFixed(3)} g</span></div>
-          <div className="flex justify-between"><span>Net Weight</span><span className="font-semibold">{totals.summary22K.totalNetWeight.toFixed(3)} g</span></div>
-          <div className="flex justify-between border-t border-amber-200 pt-1 text-sm font-bold text-amber-900">
-            <span>22K Total Fine</span><span>{totals.totalFine22K.toFixed(3)} g</span>
-          </div>
-        </div>
-
-        <div className="space-y-1.5 rounded-xl border border-sky-200 bg-sky-50/40 p-4 text-xs">
-          <h3 className="text-sm font-bold text-sky-900">18K Summary (Touch: 76)</h3>
-          <div className="flex justify-between"><span>Items / Pcs</span><span className="font-semibold">{totals.summary18K.itemCount} / {totals.summary18K.totalPcs}</span></div>
-          <div className="flex justify-between"><span>Gross Weight</span><span className="font-semibold">{totals.summary18K.totalGrossWeight.toFixed(3)} g</span></div>
-          <div className="flex justify-between"><span>Less Weight</span><span className="font-semibold">{totals.summary18K.totalLessWeight.toFixed(3)} g</span></div>
-          <div className="flex justify-between"><span>Net Weight</span><span className="font-semibold">{totals.summary18K.totalNetWeight.toFixed(3)} g</span></div>
-          <div className="flex justify-between border-t border-sky-200 pt-1 text-sm font-bold text-sky-900">
-            <span>18K Total Fine</span><span>{totals.totalFine18K.toFixed(3)} g</span>
-          </div>
-        </div>
-
-        <div className="space-y-1.5 rounded-xl border border-stone-300 bg-white p-4 text-xs">
-          <h3 className="text-sm font-bold text-stone-900">Final Combined Summary</h3>
-          <div className="flex justify-between"><span>Total Pcs</span><span className="font-semibold">{totals.totalPcs}</span></div>
-          <div className="flex justify-between"><span>Total Gross Weight</span><span className="font-semibold">{totals.totalGrossWeight.toFixed(3)} g</span></div>
-          <div className="flex justify-between"><span>Total Less Weight</span><span className="font-semibold">{totals.totalLessWeight.toFixed(3)} g</span></div>
-          <div className="flex justify-between"><span>Total Net Weight</span><span className="font-semibold">{totals.totalNetWeight.toFixed(3)} g</span></div>
-          <div className="flex justify-between border-t border-stone-200 pt-1 text-sm font-bold text-amber-800">
-            <span>Combined Total Fine</span><span>{totals.totalFineWeight.toFixed(3)} g</span>
-          </div>
-          <div className="flex justify-between text-sm font-bold text-stone-900">
-            <span>Total RS Amount</span><span>₹ {totals.subTotal.toFixed(2)}</span>
-          </div>
-        </div>
-      </div>
-
-      {/* GOLD BALANCE: Compulsory Fine / Rate Cut / Both Selection */}
-      <div className="rounded-xl border border-stone-200 bg-white p-4 text-xs print:hidden space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 pb-2">
-          <h2 className="text-sm font-bold uppercase tracking-wide text-stone-900">
-            GOLD BALANCE — Select Fine / Rate Cut Type *
-          </h2>
-          <div className="flex flex-wrap gap-4">
-            {['Fine', 'Rate Cut', 'Both'].map((opt) => (
-              <label key={opt} className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-stone-800">
-                <input
-                  type="radio"
-                  name="settlementType"
-                  value={opt}
-                  checked={settlementType === opt}
-                  onChange={() => setSettlementType(opt)}
-                  className="h-4 w-4 accent-amber-700"
-                />
-                {opt}
-              </label>
-            ))}
-          </div>
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-2">
-          {/* LEFT: Conditional Fine / Rate Cut Details */}
-          <div className="space-y-3 rounded-lg border border-stone-200 bg-stone-50 p-3">
-            <h3 className="text-xs font-bold uppercase text-stone-600">
-              Fine / Rate Cut Details
-            </h3>
-            {!settlementType && (
-              <p className="text-xs text-stone-400">
-                Select Fine, Rate Cut, or Both above to enter payment details.
-              </p>
-            )}
-            {(settlementType === 'Fine' || settlementType === 'Both') && (
-              <div>
-                <label className="mb-1 block text-xs font-medium text-stone-700">
-                  Fine Weight (grams) *
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="0.001"
-                  placeholder="0.000"
-                  value={fineWeightInput}
-                  onChange={(e) => setFineWeightInput(e.target.value)}
-                  className="w-full rounded border border-amber-400 bg-white px-2.5 py-1.5 text-sm font-semibold"
-                />
-              </div>
-            )}
-            {(settlementType === 'Rate Cut' || settlementType === 'Both') && (
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-stone-700">
-                    Today&apos;s Rate (₹/10g) *
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    placeholder="e.g. 150000"
-                    value={summary.todaysRate}
-                    onChange={(e) => setSummary({ ...summary, todaysRate: e.target.value })}
-                    className="w-full rounded border border-amber-400 bg-white px-2.5 py-1.5 text-sm font-semibold"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-stone-700">
-                    Rate Cut Amount (₹) *
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    placeholder="e.g. 15000"
-                    value={summary.rateCutAmount}
-                    onChange={(e) => setSummary({ ...summary, rateCutAmount: e.target.value })}
-                    className="w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-stone-700">
-                    Rate Cut Wt (Auto, g)
-                  </label>
-                  <input
-                    type="text"
-                    readOnly
-                    value={computedRateCutWeight.toFixed(3)}
-                    className="w-full rounded border border-stone-200 bg-stone-100 px-2.5 py-1.5 text-sm font-bold text-amber-800"
-                  />
-                </div>
-              </div>
-            )}
-            {(settlementType === 'Rate Cut' || settlementType === 'Both') &&
-              Number(summary.rateCutAmount) > 0 &&
-              (!summary.todaysRate || Number(summary.todaysRate) <= 0) && (
-                <p className="text-xs text-red-600">
-                  Please enter a valid Today&apos;s Rate greater than 0 to calculate Rate Cut Weight.
-                </p>
-              )}
-          </div>
-
-          {/* RIGHT: Live Gold Balance Summary */}
-          <div className="space-y-1.5 rounded-lg border border-amber-200 bg-amber-50/40 p-3 text-xs">
-            <h3 className="text-xs font-bold uppercase text-amber-900">Gold Balance</h3>
-            <div className="flex justify-between">
-              <span>Fine (Current Bill)</span>
-              <span className="font-semibold">{goldBalanceCalc.currentFine.toFixed(3)} gm</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Last Fine (Previous Balance)</span>
-              <span className="font-semibold">{goldBalanceCalc.lastFine.toFixed(3)} gm</span>
-            </div>
-            <div className="flex justify-between border-t border-amber-200 pt-1 font-bold text-stone-900">
-              <span>Total Fine</span>
-              <span>{goldBalanceCalc.goldTotalFine.toFixed(3)} gm</span>
-            </div>
-            <div className="flex justify-between text-emerald-800">
-              <span>Received Fine</span>
-              <span className="font-semibold">{goldBalanceCalc.receivedFine.toFixed(3)} gm</span>
-            </div>
-            <div className="flex justify-between border-t border-amber-300 pt-1 text-sm font-bold text-amber-900">
-              <span>Remaining Fine</span>
-              <span>{goldBalanceCalc.remainingFine.toFixed(3)} gm</span>
-            </div>
-            {goldBalanceCalc.creditFine > 0 && (
-              <div className="flex justify-between text-xs font-bold text-emerald-700">
-                <span>Credit Fine</span>
-                <span>{goldBalanceCalc.creditFine.toFixed(3)} gm</span>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
       {/* CHUNI DETAILS (not an inventory item, no QR required) */}
       <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm print:hidden">
         <div className="mb-3">
           <h2 className="text-sm font-bold uppercase tracking-wide text-stone-900">CHUNI DETAILS</h2>
           <p className="text-xs text-stone-500">
-            Fine = Net Weight × (Touch + Wastage) / 100
+            Fine = Net Weight Ã— (Touch + Wastage) / 100
           </p>
         </div>
 
@@ -1412,6 +1238,180 @@ export default function CreateBill() {
         )}
       </div>
 
+      {/* SECTION 5: Separate 22K / 18K & Combined Summaries */}
+      <div className="grid gap-4 md:grid-cols-3 print:hidden">
+        <div className="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50/40 p-4 text-xs">
+          <h3 className="text-sm font-bold text-amber-900">22K Summary (Touch: 92)</h3>
+          <div className="flex justify-between"><span>Items / Pcs</span><span className="font-semibold">{totals.summary22K.itemCount} / {totals.summary22K.totalPcs}</span></div>
+          <div className="flex justify-between"><span>Gross Weight</span><span className="font-semibold">{totals.summary22K.totalGrossWeight.toFixed(3)} g</span></div>
+          <div className="flex justify-between"><span>Less Weight</span><span className="font-semibold">{totals.summary22K.totalLessWeight.toFixed(3)} g</span></div>
+          <div className="flex justify-between"><span>Net Weight</span><span className="font-semibold">{totals.summary22K.totalNetWeight.toFixed(3)} g</span></div>
+          <div className="flex justify-between border-t border-amber-200 pt-1 text-sm font-bold text-amber-900">
+            <span>22K Total Fine</span><span>{totals.totalFine22K.toFixed(3)} g</span>
+          </div>
+        </div>
+
+        <div className="space-y-1.5 rounded-xl border border-sky-200 bg-sky-50/40 p-4 text-xs">
+          <h3 className="text-sm font-bold text-sky-900">18K Summary (Touch: 76)</h3>
+          <div className="flex justify-between"><span>Items / Pcs</span><span className="font-semibold">{totals.summary18K.itemCount} / {totals.summary18K.totalPcs}</span></div>
+          <div className="flex justify-between"><span>Gross Weight</span><span className="font-semibold">{totals.summary18K.totalGrossWeight.toFixed(3)} g</span></div>
+          <div className="flex justify-between"><span>Less Weight</span><span className="font-semibold">{totals.summary18K.totalLessWeight.toFixed(3)} g</span></div>
+          <div className="flex justify-between"><span>Net Weight</span><span className="font-semibold">{totals.summary18K.totalNetWeight.toFixed(3)} g</span></div>
+          <div className="flex justify-between border-t border-sky-200 pt-1 text-sm font-bold text-sky-900">
+            <span>18K Total Fine</span><span>{totals.totalFine18K.toFixed(3)} g</span>
+          </div>
+        </div>
+
+        <div className="space-y-1.5 rounded-xl border border-stone-300 bg-white p-4 text-xs">
+          <h3 className="text-sm font-bold text-stone-900">Final Combined Summary</h3>
+          <div className="flex justify-between"><span>Total Pcs</span><span className="font-semibold">{totals.totalPcs}</span></div>
+          <div className="flex justify-between"><span>Total Gross Weight</span><span className="font-semibold">{totals.totalGrossWeight.toFixed(3)} g</span></div>
+          <div className="flex justify-between"><span>Total Less Weight</span><span className="font-semibold">{totals.totalLessWeight.toFixed(3)} g</span></div>
+          <div className="flex justify-between"><span>Total Net Weight</span><span className="font-semibold">{totals.totalNetWeight.toFixed(3)} g</span></div>
+          <div className="flex justify-between border-t border-stone-200 pt-1 text-sm font-bold text-amber-800">
+            <span>Combined Total Fine</span><span>{totals.totalFineWeight.toFixed(3)} g</span>
+          </div>
+          <div className="flex justify-between text-sm font-bold text-stone-900">
+            <span>Total RS Amount</span><span>â‚¹ {totals.subTotal.toFixed(2)}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* GOLD BALANCE: Compulsory Fine / Rate Cut / Both Selection */}
+      <div className="rounded-xl border border-stone-200 bg-white p-4 text-xs print:hidden space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 pb-2">
+          <h2 className="text-sm font-bold uppercase tracking-wide text-stone-900">
+            GOLD BALANCE â€” Select Fine / Rate Cut Type *
+          </h2>
+          <div className="flex flex-wrap gap-4">
+            {['Fine', 'Rate Cut', 'Both'].map((opt) => (
+              <label key={opt} className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-stone-800">
+                <input
+                  type="radio"
+                  name="settlementType"
+                  value={opt}
+                  checked={settlementType === opt}
+                  onChange={() => setSettlementType(opt)}
+                  className="h-4 w-4 accent-amber-700"
+                />
+                {opt}
+              </label>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          {/* LEFT: Conditional Fine / Rate Cut Details */}
+          <div className="space-y-3 rounded-lg border border-stone-200 bg-stone-50 p-3">
+            <h3 className="text-xs font-bold uppercase text-stone-600">
+              Fine / Rate Cut Details
+            </h3>
+            {!settlementType && (
+              <p className="text-xs text-stone-400">
+                Select Fine, Rate Cut, or Both above to enter payment details.
+              </p>
+            )}
+            {(settlementType === 'Fine' || settlementType === 'Both') && (
+              <div>
+                <label className="mb-1 block text-xs font-medium text-stone-700">
+                  Fine Weight (grams) *
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.001"
+                  placeholder="0.000"
+                  value={fineWeightInput}
+                  onChange={(e) => setFineWeightInput(e.target.value)}
+                  className="w-full rounded border border-amber-400 bg-white px-2.5 py-1.5 text-sm font-semibold"
+                />
+              </div>
+            )}
+            {(settlementType === 'Rate Cut' || settlementType === 'Both') && (
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-stone-700">
+                    Today&apos;s Rate (â‚¹/10g) *
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="e.g. 150000"
+                    value={summary.todaysRate}
+                    onChange={(e) => setSummary({ ...summary, todaysRate: e.target.value })}
+                    className="w-full rounded border border-amber-400 bg-white px-2.5 py-1.5 text-sm font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-stone-700">
+                    Rate Cut Amount (â‚¹) *
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="e.g. 15000"
+                    value={summary.rateCutAmount}
+                    onChange={(e) => setSummary({ ...summary, rateCutAmount: e.target.value })}
+                    className="w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-stone-700">
+                    Rate Cut Wt (Auto, g)
+                  </label>
+                  <input
+                    type="text"
+                    readOnly
+                    value={computedRateCutWeight.toFixed(3)}
+                    className="w-full rounded border border-stone-200 bg-stone-100 px-2.5 py-1.5 text-sm font-bold text-amber-800"
+                  />
+                </div>
+              </div>
+            )}
+            {(settlementType === 'Rate Cut' || settlementType === 'Both') &&
+              Number(summary.rateCutAmount) > 0 &&
+              (!summary.todaysRate || Number(summary.todaysRate) <= 0) && (
+                <p className="text-xs text-red-600">
+                  Please enter a valid Today&apos;s Rate greater than 0 to calculate Rate Cut Weight.
+                </p>
+              )}
+          </div>
+
+          {/* RIGHT: Live Gold Balance Summary */}
+          <div className="space-y-1.5 rounded-lg border border-amber-200 bg-amber-50/40 p-3 text-xs">
+            <h3 className="text-xs font-bold uppercase text-amber-900">Gold Balance</h3>
+            <div className="flex justify-between">
+              <span>Fine (Current Bill)</span>
+              <span className="font-semibold">{goldBalanceCalc.currentFine.toFixed(3)} gm</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Last Fine (Previous Balance)</span>
+              <span className="font-semibold">{goldBalanceCalc.lastFine.toFixed(3)} gm</span>
+            </div>
+            <div className="flex justify-between border-t border-amber-200 pt-1 font-bold text-stone-900">
+              <span>Total Fine</span>
+              <span>{goldBalanceCalc.goldTotalFine.toFixed(3)} gm</span>
+            </div>
+            <div className="flex justify-between text-emerald-800">
+              <span>Received Fine</span>
+              <span className="font-semibold">{goldBalanceCalc.receivedFine.toFixed(3)} gm</span>
+            </div>
+            <div className="flex justify-between border-t border-amber-300 pt-1 text-sm font-bold text-amber-900">
+              <span>Remaining Fine</span>
+              <span>{goldBalanceCalc.remainingFine.toFixed(3)} gm</span>
+            </div>
+            {goldBalanceCalc.creditFine > 0 && (
+              <div className="flex justify-between text-xs font-bold text-emerald-700">
+                <span>Credit Fine</span>
+                <span>{goldBalanceCalc.creditFine.toFixed(3)} gm</span>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
       {/* FINAL STAGE: Optional Due Date before Preview / Finalize */}
       <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-4 print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -1461,7 +1461,7 @@ export default function CreateBill() {
               </button>
             </div>
             <p className="mb-4 text-xs font-medium text-stone-600">
-              {pendingPBItem.objectName} — Object ID:{' '}
+              {pendingPBItem.objectName} â€” Object ID:{' '}
               <span className="font-bold text-amber-800">{pendingPBItem.objectId}</span>
             </p>
             <div className="space-y-3">
@@ -1546,7 +1546,7 @@ export default function CreateBill() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:hidden">
           <div className="max-h-[92vh] w-full max-w-[210mm] overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl">
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-sm font-bold text-stone-900">A4 Portrait Estimate Preview (210 mm × 297 mm)</h3>
+              <h3 className="text-sm font-bold text-stone-900">A4 Portrait Estimate Preview (210 mm Ã— 297 mm)</h3>
               <div className="flex gap-2">
                 <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-1 rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white">
                   <Printer className="h-3.5 w-3.5" /> Print A4
@@ -1641,7 +1641,7 @@ export default function CreateBill() {
               <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-center">
                 <p className="text-[11px] font-medium text-amber-800">Calculated Chuni Fine</p>
                 <p className="text-xl font-bold text-amber-900">{computedChuniFine.toFixed(3)} G</p>
-                <p className="text-[10px] text-amber-700">Net Weight × (Touch + Wastage) / 100</p>
+                <p className="text-[10px] text-amber-700">Net Weight Ã— (Touch + Wastage) / 100</p>
               </div>
               <div className="mt-4 flex justify-end gap-2">
                 <button
