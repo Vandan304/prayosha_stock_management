@@ -383,6 +383,7 @@ export default function Suppliers() {
                             <th className="px-3 py-2">Date</th>
                             <th className="px-3 py-2">Transaction Type</th>
                             <th className="px-3 py-2">Description</th>
+                            <th className="px-3 py-2 text-right">Purchase Fine (G)</th>
                             <th className="px-3 py-2 text-right">Fine Given (G)</th>
                             <th className="px-3 py-2 text-right">Rate Cut Amt (₹)</th>
                             <th className="px-3 py-2 text-right">Rate Cut Wt (G)</th>
@@ -393,7 +394,7 @@ export default function Suppliers() {
                         <tbody className="divide-y divide-stone-100">
                           {details.ledger.length === 0 ? (
                             <tr>
-                              <td colSpan={8} className="px-3 py-6 text-center text-stone-400">
+                              <td colSpan={9} className="px-3 py-6 text-center text-stone-400">
                                 No fine transactions recorded for this supplier yet.
                               </td>
                             </tr>
@@ -407,6 +408,11 @@ export default function Suppliers() {
                                 <td className="px-3 py-2 text-stone-600">
                                   <div>{row.description}</div>
                                   {row.notes && <div className="text-[11px] text-stone-400">{row.notes}</div>}
+                                </td>
+                                <td className="px-3 py-2 text-right text-emerald-700 font-medium">
+                                  {row.transactionType === 'PURCHASE FINE' && (row.purchaseFine || row.fineIn) > 0
+                                    ? Number(row.purchaseFine || row.fineIn).toFixed(3)
+                                    : '-'}
                                 </td>
                                 <td className="px-3 py-2 text-right text-amber-800 font-medium">
                                   {row.fineGiven > 0 ? Number(row.fineGiven).toFixed(3) : '-'}
