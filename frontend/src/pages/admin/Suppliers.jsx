@@ -409,11 +409,7 @@ export default function Suppliers() {
                                   {row.notes && <div className="text-[11px] text-stone-400">{row.notes}</div>}
                                 </td>
                                 <td className="px-3 py-2 text-right text-amber-800 font-medium">
-                                  {row.fineGiven > 0
-                                    ? Number(row.fineGiven).toFixed(3)
-                                    : row.fineIn > 0
-                                      ? `+${Number(row.fineIn).toFixed(3)}`
-                                      : '-'}
+                                  {row.fineGiven > 0 ? Number(row.fineGiven).toFixed(3) : '-'}
                                 </td>
                                 <td className="px-3 py-2 text-right text-stone-700">
                                   {row.rateCutAmount > 0 ? `₹${Number(row.rateCutAmount).toLocaleString('en-IN')}` : '-'}

@@ -54,6 +54,7 @@ export const computeSupplierGoldLedger = async (supplierId) => {
   if (openingGoldBalance > 0 && !hasOpeningTxn) {
     rawEvents.push({
       sortDate: new Date(supplier.createdAt || 0).getTime(),
+      sortCreatedAt: new Date(supplier.createdAt || 0).getTime(),
       sortOrder: 0,
       id: `OPENING-${supplier._id}`,
       transactionId: 'OPENING',
@@ -62,6 +63,11 @@ export const computeSupplierGoldLedger = async (supplierId) => {
       description: 'Previous pending fine',
       fineIn: openingGoldBalance,
       fineOut: 0,
+      fineGiven: 0,
+      todaysRate: 0,
+      rateCutAmount: 0,
+      rateCutWeight: 0,
+      totalFineGiven: 0,
       notes: '',
       createdBy: '',
     });
@@ -72,6 +78,7 @@ export const computeSupplierGoldLedger = async (supplierId) => {
     if (fw <= 0) continue;
     rawEvents.push({
       sortDate: new Date(p.purchaseDate || p.createdAt || 0).getTime(),
+      sortCreatedAt: new Date(p.createdAt || p.purchaseDate || 0).getTime(),
       sortOrder: 1,
       id: `PUR-${p._id}`,
       transactionId: p.purchaseNumber,
@@ -80,7 +87,11 @@ export const computeSupplierGoldLedger = async (supplierId) => {
       description: `Purchase ${p.purchaseNumber}`,
       fineIn: fw,
       fineOut: 0,
-      affectsBalance: true,
+      fineGiven: 0,
+      todaysRate: 0,
+      rateCutAmount: 0,
+      rateCutWeight: 0,
+      totalFineGiven: 0,
       notes: p.notes || '',
       createdBy: '',
     });
@@ -101,7 +112,8 @@ export const computeSupplierGoldLedger = async (supplierId) => {
     const rcWeight = round3(t.rateCutWeight || (isRateCutGiven ? fw : 0));
     rawEvents.push({
       sortDate: new Date(t.transactionDate || t.createdAt || 0).getTime(),
-      sortOrder: isOpeningGiven ? 0 : 2,
+      sortCreatedAt: new Date(t.createdAt || t.transactionDate || 0).getTime(),
+      sortOrder: isOpeningGiven ? 0 : 1,
       id: String(t._id),
       transactionId: t.transactionId,
       date: t.transactionDate || t.createdAt,
@@ -139,7 +151,21 @@ export const computeSupplierGoldLedger = async (supplierId) => {
     });
   }
 
-  rawEvents.sort((a, b) => a.sortDate - b.sortDate || a.sortOrder - b.sortOrder);
+  // Deterministic chronological ordering:
+  // 1) Opening Fine always first (sortOrder 0)
+  // 2) Transaction date ascending
+  // 3) Creation timestamp ascending
+  // 4) Transaction ID ascending
+  rawEvents.sort((a, b) => {
+    const aIsOpening = a.sortOrder === 0 ? 0 : 1;
+    const bIsOpening = b.sortOrder === 0 ? 0 : 1;
+    if (aIsOpening !== bIsOpening) return aIsOpening - bIsOpening;
+    if (a.sortDate !== b.sortDate) return a.sortDate - b.sortDate;
+    if ((a.sortCreatedAt || 0) !== (b.sortCreatedAt || 0)) {
+      return (a.sortCreatedAt || 0) - (b.sortCreatedAt || 0);
+    }
+    return String(a.transactionId || '').localeCompare(String(b.transactionId || ''));
+  });
 
   let running = 0;
   let totalFineReceived = 0;
@@ -156,14 +182,15 @@ export const computeSupplierGoldLedger = async (supplierId) => {
     ) {
       totalFineGiven = round3(totalFineGiven + ev.fineOut);
     }
+    const { sortDate, sortCreatedAt, sortOrder, ...row } = ev;
     return {
-      ...ev,
+      ...row,
       balance: running,
     };
   });
 
-  // Opening Fine is pending fine payable to the supplier and increases the balance.
-  const currentGoldBalance = round3(openingGoldBalance + totalFineReceived - totalFineGiven);
+  // Authoritative balance equals the final chronological ledger running balance.
+  const currentGoldBalance = round3(running);
 
   return {
     supplier,
@@ -176,7 +203,7 @@ export const computeSupplierGoldLedger = async (supplierId) => {
       currentGoldBalance,
       balanceStatus: classifyGoldBalance(currentGoldBalance),
     },
-    ledger: ledger.reverse(),
+    ledger,
   };
 };
 
