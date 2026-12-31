@@ -90,8 +90,15 @@ export const computeSupplierGoldLedger = async (supplierId) => {
     const fw = round3(t.fineWeight || 0);
     if (fw <= 0) continue;
     const isOpeningGiven = t.transactionType === 'OPENING_FINE_GIVEN';
-    const isGiven = t.transactionType === 'FINE_GIVEN';
+    const isFineGiven = t.transactionType === 'FINE_GIVEN';
+    const isRateCutGiven = t.transactionType === 'RATE_CUT_GIVEN';
+    const isBothGiven = t.transactionType === 'BOTH_GIVEN';
+    const isGiven = isFineGiven || isRateCutGiven || isBothGiven;
     const isReceived = t.transactionType === 'FINE_RECEIVED';
+    const pureFine = round3(t.pureFineWeight || (isFineGiven ? fw : 0));
+    const rcAmount = Number(t.rateCutAmount || 0);
+    const rcRate = Number(t.todaysRate || 0);
+    const rcWeight = round3(t.rateCutWeight || (isRateCutGiven ? fw : 0));
     rawEvents.push({
       sortDate: new Date(t.transactionDate || t.createdAt || 0).getTime(),
       sortOrder: isOpeningGiven ? 0 : 2,
@@ -100,20 +107,33 @@ export const computeSupplierGoldLedger = async (supplierId) => {
       date: t.transactionDate || t.createdAt,
       transactionType: isOpeningGiven
         ? 'Opening Fine'
-        : isGiven
-          ? 'Fine Given'
-          : isReceived
-            ? 'Fine Received'
-            : 'Adjustment',
+        : isFineGiven
+          ? 'FINE'
+          : isRateCutGiven
+            ? 'RATE CUT'
+            : isBothGiven
+              ? 'BOTH'
+              : isReceived
+                ? 'Fine Received'
+                : 'Adjustment',
       description: isOpeningGiven
         ? 'Previous pending fine'
-        : isGiven
-          ? 'Fine given to supplier'
-          : isReceived
-            ? 'Fine received from supplier'
-            : 'Balance adjustment',
+        : isRateCutGiven
+          ? 'Rate cut given to supplier'
+          : isBothGiven
+            ? 'Fine & rate cut given to supplier'
+            : isFineGiven
+              ? 'Fine given to supplier'
+              : isReceived
+                ? 'Fine received from supplier'
+                : 'Balance adjustment',
       fineIn: isOpeningGiven || isReceived ? fw : 0,
       fineOut: isGiven ? fw : 0,
+      fineGiven: isGiven ? pureFine : 0,
+      todaysRate: isGiven ? rcRate : 0,
+      rateCutAmount: isGiven ? rcAmount : 0,
+      rateCutWeight: isGiven ? rcWeight : 0,
+      totalFineGiven: isGiven ? fw : 0,
       notes: t.notes || '',
       createdBy: t.createdBy?.name || t.createdBy?.username || '',
     });
@@ -129,7 +149,11 @@ export const computeSupplierGoldLedger = async (supplierId) => {
     running = round3(running + ev.fineIn - ev.fineOut);
     if (ev.transactionType === 'Fine Received') {
       totalFineReceived = round3(totalFineReceived + ev.fineIn);
-    } else if (ev.transactionType === 'Fine Given') {
+    } else if (
+      ev.transactionType === 'FINE' ||
+      ev.transactionType === 'RATE CUT' ||
+      ev.transactionType === 'BOTH'
+    ) {
       totalFineGiven = round3(totalFineGiven + ev.fineOut);
     }
     return {
@@ -163,9 +187,49 @@ export const recordSupplierFineGiven = async (supplierId, payload, adminId) => {
   const supplier = await Supplier.findById(supplierId);
   if (!supplier) throw createError('Supplier not found.', 404);
 
-  const fineWeight = round3(payload.fineWeight);
-  if (!Number.isFinite(fineWeight) || fineWeight <= 0) {
-    throw createError('Fine Weight (G) must be a number greater than zero.', 400);
+  const rawMode = String(payload.paymentMode || 'FINE').trim().toUpperCase();
+  if (!['FINE', 'RATE_CUT', 'BOTH'].includes(rawMode)) {
+    throw createError('Invalid payment option. Choose FINE, RATE_CUT, or BOTH.', 400);
+  }
+
+  let pureFineWeight = 0;
+  let todaysRate = 0;
+  let rateCutAmount = 0;
+  let rateCutWeight = 0;
+  let totalFineGiven = 0;
+  let transactionType = 'FINE_GIVEN';
+
+  if (rawMode === 'FINE' || rawMode === 'BOTH') {
+    const fw = round3(payload.fineWeight);
+    if (!Number.isFinite(fw) || fw <= 0) {
+      throw createError('Fine Weight (G) must be a number greater than zero.', 400);
+    }
+    pureFineWeight = fw;
+  }
+
+  if (rawMode === 'RATE_CUT' || rawMode === 'BOTH') {
+    const r = Number(payload.todaysRate);
+    const a = Number(payload.rateCutAmount);
+    if (!Number.isFinite(r) || r <= 0) {
+      throw createError("Today's Gold Rate must be a number greater than zero.", 400);
+    }
+    if (!Number.isFinite(a) || a <= 0) {
+      throw createError('Rate Cut Amount must be a number greater than zero.', 400);
+    }
+    todaysRate = Number(r.toFixed(2));
+    rateCutAmount = Number(a.toFixed(2));
+    rateCutWeight = round3((rateCutAmount * 10) / todaysRate);
+  }
+
+  if (rawMode === 'FINE') {
+    transactionType = 'FINE_GIVEN';
+    totalFineGiven = pureFineWeight;
+  } else if (rawMode === 'RATE_CUT') {
+    transactionType = 'RATE_CUT_GIVEN';
+    totalFineGiven = rateCutWeight;
+  } else {
+    transactionType = 'BOTH_GIVEN';
+    totalFineGiven = round3(pureFineWeight + rateCutWeight);
   }
 
   const transactionDate = payload.transactionDate
@@ -179,8 +243,13 @@ export const recordSupplierFineGiven = async (supplierId, payload, adminId) => {
   const txn = await SupplierGoldTransaction.create({
     transactionId,
     supplier: supplier._id,
-    transactionType: 'FINE_GIVEN',
-    fineWeight,
+    transactionType,
+    paymentMode: rawMode,
+    fineWeight: totalFineGiven,
+    pureFineWeight,
+    todaysRate,
+    rateCutAmount,
+    rateCutWeight,
     transactionDate,
     notes: String(payload.notes || '').trim(),
     createdBy: adminId,
@@ -196,7 +265,12 @@ export const recordSupplierFineGiven = async (supplierId, payload, adminId) => {
     newData: {
       transactionId,
       supplierCode: supplier.supplierCode,
-      fineWeight,
+      paymentMode: rawMode,
+      pureFineWeight,
+      todaysRate,
+      rateCutAmount,
+      rateCutWeight,
+      fineWeight: totalFineGiven,
       currentGoldBalance: details.summary.currentGoldBalance,
       balanceStatus: details.summary.balanceStatus,
     },
@@ -206,7 +280,12 @@ export const recordSupplierFineGiven = async (supplierId, payload, adminId) => {
     transaction: {
       _id: txn._id,
       transactionId: txn.transactionId,
-      fineWeight,
+      paymentMode: rawMode,
+      pureFineWeight,
+      todaysRate,
+      rateCutAmount,
+      rateCutWeight,
+      fineWeight: totalFineGiven,
       transactionDate: txn.transactionDate,
       notes: txn.notes,
     },
@@ -333,7 +412,11 @@ export const listSuppliers = async (query = {}) => {
   for (const t of goldTxns) {
     const sid = String(t.supplier);
     const fw = round3(t.fineWeight || 0);
-    if (t.transactionType === 'FINE_GIVEN') {
+    if (
+      t.transactionType === 'FINE_GIVEN' ||
+      t.transactionType === 'RATE_CUT_GIVEN' ||
+      t.transactionType === 'BOTH_GIVEN'
+    ) {
       givenMap.set(sid, round3((givenMap.get(sid) || 0) + fw));
     } else if (t.transactionType === 'FINE_RECEIVED') {
       receivedTxnMap.set(sid, round3((receivedTxnMap.get(sid) || 0) + fw));

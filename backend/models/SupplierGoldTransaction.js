@@ -19,13 +19,34 @@ const supplierGoldTransactionSchema = new mongoose.Schema(
     },
     transactionType: {
       type: String,
-      enum: ['OPENING_FINE_GIVEN', 'FINE_GIVEN', 'FINE_RECEIVED', 'ADJUSTMENT'],
+      enum: ['OPENING_FINE_GIVEN', 'FINE_GIVEN', 'RATE_CUT_GIVEN', 'BOTH_GIVEN', 'FINE_RECEIVED', 'ADJUSTMENT'],
       required: true,
       index: true,
+    },
+    paymentMode: {
+      type: String,
+      enum: ['', 'FINE', 'RATE_CUT', 'BOTH'],
+      default: '',
     },
     fineWeight: {
       type: mongoose.Schema.Types.Mixed,
       required: true,
+    },
+    pureFineWeight: {
+      type: mongoose.Schema.Types.Mixed,
+      default: 0,
+    },
+    todaysRate: {
+      type: mongoose.Schema.Types.Mixed,
+      default: 0,
+    },
+    rateCutAmount: {
+      type: mongoose.Schema.Types.Mixed,
+      default: 0,
+    },
+    rateCutWeight: {
+      type: mongoose.Schema.Types.Mixed,
+      default: 0,
     },
     transactionDate: {
       type: Date,
@@ -56,7 +77,7 @@ const supplierGoldTransactionSchema = new mongoose.Schema(
 
 applyFieldEncryption(supplierGoldTransactionSchema, {
   collection: 'SupplierGoldTransactions',
-  fields: ['fineWeight', 'notes'],
+  fields: ['fineWeight', 'pureFineWeight', 'todaysRate', 'rateCutAmount', 'rateCutWeight', 'notes'],
 });
 
 const SupplierGoldTransaction = mongoose.model(

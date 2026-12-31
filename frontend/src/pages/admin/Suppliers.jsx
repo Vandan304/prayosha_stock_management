@@ -39,10 +39,28 @@ export default function Suppliers() {
   const [giveFineSaving, setGiveFineSaving] = useState(false);
   const [giveFineError, setGiveFineError] = useState('');
   const [giveFineForm, setGiveFineForm] = useState({
+    paymentMode: 'FINE',
     fineWeight: '',
+    todaysRate: '',
+    rateCutAmount: '',
     transactionDate: todayInput(),
     notes: '',
   });
+
+  const round3 = (v) => Number((Number(v) || 0).toFixed(3));
+  const computedRateCutWeight = (() => {
+    const r = Number(giveFineForm.todaysRate);
+    const a = Number(giveFineForm.rateCutAmount);
+    if (!Number.isFinite(r) || r <= 0 || !Number.isFinite(a) || a <= 0) return 0;
+    return round3((a * 10) / r);
+  })();
+  const computedTotalFineGiven = (() => {
+    const fw = Number(giveFineForm.fineWeight);
+    const validFw = Number.isFinite(fw) && fw > 0 ? round3(fw) : 0;
+    if (giveFineForm.paymentMode === 'FINE') return validFw;
+    if (giveFineForm.paymentMode === 'RATE_CUT') return computedRateCutWeight;
+    return round3(validFw + computedRateCutWeight);
+  })();
 
   const loadSuppliers = async (search = q) => {
     setLoading(true);
@@ -110,17 +128,39 @@ export default function Suppliers() {
   const openGiveFineModal = () => {
     setGiveFineError('');
     setConfirmingGiveFine(false);
-    setGiveFineForm({ fineWeight: '', transactionDate: todayInput(), notes: '' });
+    setGiveFineForm({
+      paymentMode: 'FINE',
+      fineWeight: '',
+      todaysRate: '',
+      rateCutAmount: '',
+      transactionDate: todayInput(),
+      notes: '',
+    });
     setShowGiveFine(true);
   };
 
   const handlePrepareGiveFine = (e) => {
     e.preventDefault();
     setGiveFineError('');
-    const fw = Number(giveFineForm.fineWeight);
-    if (giveFineForm.fineWeight === '' || !Number.isFinite(fw) || fw <= 0) {
-      setGiveFineError('Fine Weight (G) must be a number greater than zero.');
-      return;
+    const mode = giveFineForm.paymentMode;
+    if (mode === 'FINE' || mode === 'BOTH') {
+      const fw = Number(giveFineForm.fineWeight);
+      if (giveFineForm.fineWeight === '' || !Number.isFinite(fw) || fw <= 0) {
+        setGiveFineError('Fine Weight (G) must be a number greater than zero.');
+        return;
+      }
+    }
+    if (mode === 'RATE_CUT' || mode === 'BOTH') {
+      const r = Number(giveFineForm.todaysRate);
+      const a = Number(giveFineForm.rateCutAmount);
+      if (giveFineForm.todaysRate === '' || !Number.isFinite(r) || r <= 0) {
+        setGiveFineError("Today's Gold Rate (₹) must be a number greater than zero.");
+        return;
+      }
+      if (giveFineForm.rateCutAmount === '' || !Number.isFinite(a) || a <= 0) {
+        setGiveFineError('Rate Cut Amount (₹) must be a number greater than zero.');
+        return;
+      }
     }
     setConfirmingGiveFine(true);
   };
@@ -130,11 +170,20 @@ export default function Suppliers() {
     setGiveFineSaving(true);
     setGiveFineError('');
     try {
-      const res = await api.post(`/suppliers/${selectedSupplierId}/give-fine`, {
-        fineWeight: Number(giveFineForm.fineWeight),
+      const mode = giveFineForm.paymentMode;
+      const payload = {
+        paymentMode: mode,
         transactionDate: giveFineForm.transactionDate,
         notes: giveFineForm.notes,
-      });
+      };
+      if (mode === 'FINE' || mode === 'BOTH') {
+        payload.fineWeight = Number(giveFineForm.fineWeight);
+      }
+      if (mode === 'RATE_CUT' || mode === 'BOTH') {
+        payload.todaysRate = Number(giveFineForm.todaysRate);
+        payload.rateCutAmount = Number(giveFineForm.rateCutAmount);
+      }
+      const res = await api.post(`/suppliers/${selectedSupplierId}/give-fine`, payload);
       setDetails({
         supplier: res.data.data.supplier,
         summary: res.data.data.summary,
@@ -142,7 +191,7 @@ export default function Suppliers() {
       });
       setShowGiveFine(false);
       setConfirmingGiveFine(false);
-      setSuccess(`Recorded ${Number(giveFineForm.fineWeight).toFixed(3)} G fine given to supplier.`);
+      setSuccess(`Recorded ${Number(res.data.data.transaction.fineWeight).toFixed(3)} G (${mode.replace('_', ' ')}) given to supplier.`);
       loadSuppliers(q);
     } catch (err) {
       setGiveFineError(err?.response?.data?.message || 'Failed to record fine given.');
@@ -334,15 +383,17 @@ export default function Suppliers() {
                             <th className="px-3 py-2">Date</th>
                             <th className="px-3 py-2">Transaction Type</th>
                             <th className="px-3 py-2">Description</th>
-                            <th className="px-3 py-2 text-right">Fine In (G)</th>
-                            <th className="px-3 py-2 text-right">Fine Out (G)</th>
+                            <th className="px-3 py-2 text-right">Fine Given (G)</th>
+                            <th className="px-3 py-2 text-right">Rate Cut Amt (₹)</th>
+                            <th className="px-3 py-2 text-right">Rate Cut Wt (G)</th>
+                            <th className="px-3 py-2 text-right">Total Fine Given (G)</th>
                             <th className="px-3 py-2 text-right">Balance (G)</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-stone-100">
                           {details.ledger.length === 0 ? (
                             <tr>
-                              <td colSpan={6} className="px-3 py-6 text-center text-stone-400">
+                              <td colSpan={8} className="px-3 py-6 text-center text-stone-400">
                                 No fine transactions recorded for this supplier yet.
                               </td>
                             </tr>
@@ -357,11 +408,21 @@ export default function Suppliers() {
                                   <div>{row.description}</div>
                                   {row.notes && <div className="text-[11px] text-stone-400">{row.notes}</div>}
                                 </td>
-                                <td className="px-3 py-2 text-right text-emerald-700 font-medium">
-                                  {row.fineIn > 0 ? row.fineIn.toFixed(3) : '-'}
-                                </td>
                                 <td className="px-3 py-2 text-right text-amber-800 font-medium">
-                                  {row.fineOut > 0 ? row.fineOut.toFixed(3) : '-'}
+                                  {row.fineGiven > 0
+                                    ? Number(row.fineGiven).toFixed(3)
+                                    : row.fineIn > 0
+                                      ? `+${Number(row.fineIn).toFixed(3)}`
+                                      : '-'}
+                                </td>
+                                <td className="px-3 py-2 text-right text-stone-700">
+                                  {row.rateCutAmount > 0 ? `₹${Number(row.rateCutAmount).toLocaleString('en-IN')}` : '-'}
+                                </td>
+                                <td className="px-3 py-2 text-right text-stone-700">
+                                  {row.rateCutWeight > 0 ? Number(row.rateCutWeight).toFixed(3) : '-'}
+                                </td>
+                                <td className="px-3 py-2 text-right text-amber-800 font-semibold">
+                                  {row.totalFineGiven > 0 ? Number(row.totalFineGiven).toFixed(3) : '-'}
                                 </td>
                                 <td className={`px-3 py-2 text-right font-bold ${row.balance < 0 ? 'text-amber-700' : row.balance > 0 ? 'text-emerald-700' : 'text-stone-700'}`}>
                                   {row.balance < 0 ? `DEBIT ${Math.abs(row.balance).toFixed(3)}` : row.balance.toFixed(3)}
@@ -412,18 +473,100 @@ export default function Suppliers() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-stone-700">Fine Weight (G) *</label>
-                  <input
-                    type="number"
-                    step="0.001"
-                    min="0.001"
-                    required
-                    placeholder="e.g., 5.000"
-                    value={giveFineForm.fineWeight}
-                    onChange={(e) => setGiveFineForm({ ...giveFineForm, fineWeight: e.target.value })}
-                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-amber-600 focus:outline-none"
-                  />
+                  <label className="mb-1 block text-xs font-semibold text-stone-700">Payment Option</label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { value: 'FINE', label: 'Fine' },
+                      { value: 'RATE_CUT', label: 'Rate Cut' },
+                      { value: 'BOTH', label: 'Both' },
+                    ].map((opt) => (
+                      <label
+                        key={opt.value}
+                        className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-xs font-semibold ${
+                          giveFineForm.paymentMode === opt.value
+                            ? 'border-amber-700 bg-amber-50 text-amber-900'
+                            : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="supplierPaymentMode"
+                          value={opt.value}
+                          checked={giveFineForm.paymentMode === opt.value}
+                          onChange={() => {
+                            setGiveFineError('');
+                            setGiveFineForm({ ...giveFineForm, paymentMode: opt.value });
+                          }}
+                          className="accent-amber-700"
+                        />
+                        {opt.label}
+                      </label>
+                    ))}
+                  </div>
                 </div>
+
+                {(giveFineForm.paymentMode === 'FINE' || giveFineForm.paymentMode === 'BOTH') && (
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-stone-700">Fine Weight (G) *</label>
+                    <input
+                      type="number"
+                      step="0.001"
+                      min="0.001"
+                      required
+                      placeholder="e.g., 5.000"
+                      value={giveFineForm.fineWeight}
+                      onChange={(e) => setGiveFineForm({ ...giveFineForm, fineWeight: e.target.value })}
+                      className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-amber-600 focus:outline-none"
+                    />
+                  </div>
+                )}
+
+                {(giveFineForm.paymentMode === 'RATE_CUT' || giveFineForm.paymentMode === 'BOTH') && (
+                  <>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-stone-700">Today&apos;s Gold Rate (₹) *</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0.01"
+                        required
+                        placeholder="e.g., 15000"
+                        value={giveFineForm.todaysRate}
+                        onChange={(e) => setGiveFineForm({ ...giveFineForm, todaysRate: e.target.value })}
+                        className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-amber-600 focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-stone-700">Rate Cut Amount (₹) *</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0.01"
+                        required
+                        placeholder="e.g., 3000"
+                        value={giveFineForm.rateCutAmount}
+                        onChange={(e) => setGiveFineForm({ ...giveFineForm, rateCutAmount: e.target.value })}
+                        className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-amber-600 focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-stone-700">Calculated Rate Cut Weight (G)</label>
+                      <input
+                        type="text"
+                        readOnly
+                        value={computedRateCutWeight.toFixed(3)}
+                        className="w-full rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900"
+                      />
+                    </div>
+                  </>
+                )}
+
+                {giveFineForm.paymentMode === 'BOTH' && (
+                  <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs">
+                    <span className="font-semibold text-amber-900">Total Fine Given (G): </span>
+                    <span className="font-bold text-amber-950">{computedTotalFineGiven.toFixed(3)} G</span>
+                  </div>
+                )}
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-stone-700">Transaction Date</label>
                   <input
@@ -463,7 +606,7 @@ export default function Suppliers() {
                 <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
                   <p className="font-semibold">Confirm Fine Given Transaction</p>
                   <p className="mt-1 text-xs">
-                    Give <strong>{Number(giveFineForm.fineWeight).toFixed(3)} G</strong> fine gold to <strong>{details.supplier.name}</strong> on <strong>{giveFineForm.transactionDate}</strong>?
+                    Give <strong>{computedTotalFineGiven.toFixed(3)} G</strong> ({giveFineForm.paymentMode.replace('_', ' ')}) to <strong>{details.supplier.name}</strong> on <strong>{giveFineForm.transactionDate}</strong>?
                   </p>
                 </div>
                 <div className="flex justify-end gap-2">
